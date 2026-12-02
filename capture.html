@@ -8,17 +8,17 @@
 <body>
 <header><a href="./index.html">← STARK HOLO</a><div><b>3D CAPTURE</b><small>MISSION 03 · OBJECT SCAN</small></div></header>
 <main>
-<section class="intro"><span>PHOTOGRAMMETRY PREPARATION</span><h1>Capture your object</h1><p>Keep the object centered. Move around it and take a photo at each suggested angle. Good lighting and a still object give better results.</p></section>
+<section class="intro"><span>PHOTOGRAMMETRY PREPARATION</span><h1>Capture your object</h1><p>Keep the object centered. Capture 44 overlapping views: 12 around the middle, 12 from above, 12 from below, then top and detail views. Keep the object still and move around it.</p></section>
 <div class="camera-wrap"><video id="camera" autoplay playsinline muted></video><div class="frame"></div><div id="cameraState">CAMERA NOT STARTED</div></div>
 <section class="capture-card">
-<div class="progress-line"><div><b id="count">0 / 12</b><small>ANGLES CAPTURED</small></div><span id="angleName">FRONT</span></div>
+<div class="progress-line"><div><b id="count">0 / 44</b><small>PHOTOS CAPTURED</small></div><span id="angleName">FRONT</span></div>
 <div class="bar"><i id="progress"></i></div>
-<p id="instruction">Start the camera, place the object in the frame, then capture the front view.</p>
+<p id="instruction">Start the camera and capture each suggested angle. Keep about 70% overlap between neighboring views.</p>
 <div class="actions"><button id="start">START CAMERA</button><button id="snap" disabled>CAPTURE ANGLE</button></div>
 <button id="reset" class="ghost">RESET CAPTURE</button>
 </section>
 <section class="result-card"><h2>Capture session</h2><p id="sessionInfo">No photos captured yet.</p><button id="export" disabled>EXPORT PHOTO SET</button>
-<a class="reconstruct-link" href="./reconstruct.html">OPEN RECONSTRUCTION WORKFLOW</a><p class="notice">This creates a multi-angle photo package. Continue to the reconstruction workflow to create a mesh, then load the exported model in STARK HOLO.</p></section>
+<a class="reconstruct-link" href="./reconstruct.html">OPEN RECONSTRUCTION WORKFLOW</a><p class="notice">This exports 44 multi-angle photos. It does not create a 3D model by itself; a compatible reconstruction engine is still required.</p></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script type="module" src="./capture.js"></script>
