@@ -1,9 +1,42 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#050914"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css"><title>PROJECT STARK</title></head>
-<body><main class="app">
-<header><div class="brand"><span class="arc"></span><div><b>STARK</b><small>HOLOGRAPHIC INTERFACE · MISSION 01</small></div></div><span class="online">● SYSTEM ONLINE</span></header>
-<section class="stage"><div class="grid"></div><div class="target" id="target"><div class="cube" id="cube"><i>STARK</i></div><div class="ring"></div></div><div class="stagefoot"><span>HOLOGRAM TARGET</span><b id="gesture">WAITING FOR HAND</b></div></section>
-<section><div class="heading"><span>LIVE HAND TRACKING</span><span id="status">CAMERA OFF</span></div><div class="camera"><video id="video" playsinline muted></video><canvas id="canvas"></canvas><div id="placeholder"><b>◎</b>Camera standing by<small>Activate camera and show your hand</small></div></div><button id="start">ACTIVATE CAMERA</button><p id="message">Camera permission is required for gesture control.</p></section>
-<section class="guide"><div class="heading">GESTURE COMMANDS</div><p>🤏 <b>PINCH / RELEASE</b><small>Resize the virtual hologram</small></p><p>✋ <b>HAND MOVEMENT</b><small>Rotate the hologram</small></p><p>👐 <b>TWO HANDS</b><small>Spread apart to explode; bring together to reassemble</small></p></section>
-<footer>PROJECT STARK · PRIVATE PROTOTYPE · MOBILE EDITION</footer></main>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script><script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script><script src="app.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#070b16">
+  <title>STARK HOLO — Mission 02</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <video id="camera" autoplay playsinline muted></video>
+  <canvas id="three"></canvas>
+  <canvas id="hands"></canvas>
+  <div class="vignette"></div>
+  <header>
+    <div class="brand">STARK <b>HOLO</b><small>MISSION 02 · GESTURE INTERFACE</small></div>
+    <div class="status"><i id="dot"></i><span id="status">CAMERA OFF</span></div>
+  </header>
+  <main>
+    <section class="readout">
+      <div class="eyebrow">INTERACTION MODE</div>
+      <div id="gesture">WAITING FOR HANDS</div>
+      <div class="hint" id="hint">Start the camera and place your hands in view.</div>
+    </section>
+    <section class="object-label">
+      <span class="eyebrow">VIRTUAL OBJECT</span>
+      <strong>HOLO TEST MODEL</strong>
+      <small>Gesture-controlled 3D demonstration</small>
+    </section>
+    <div class="controls">
+      <button id="start">START CAMERA</button>
+      <button id="reset" class="secondary">RESET MODEL</button>
+    </div>
+    <footer>
+      <span>PINCH / SPREAD · SCALE</span>
+      <span>MOVE HAND · ROTATE</span>
+      <span>TWO HANDS · EXPLODE / ASSEMBLE</span>
+    </footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
