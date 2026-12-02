@@ -19,7 +19,7 @@ It guides the user through 12 viewpoints and exports the captured JPEG images pl
 
 The hologram viewer now accepts local `.glb` and `.gltf` files using Three.js GLTFLoader. Use **LOAD 3D MODEL** on the home screen. Imported models replace the demo object and can be rotated with one-hand tracking and scaled with the pinch gesture. Two-hand spread animates mesh parts outward where the imported model has separable mesh nodes.
 
-For the most reliable phone import, use a self-contained `.glb` file (textures embedded). A `.gltf` file with separate external texture/binary files may not load when selected alone.
+For the most reliable phone import, use a self-contained `.glb` file (textures embedded). The importer also accepts a `.gltf` file when you select its companion `.bin` and texture files together.
 
 **Current boundary:** Mission 03 captures and exports multi-angle photos; Mission 04 loads an already reconstructed 3D file. These missions do not yet perform photogrammetry reconstruction on the phone. That requires a reconstruction engine or processing service capable of turning the photo set into a mesh.
 
