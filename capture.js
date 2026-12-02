@@ -25,7 +25,7 @@ async function start(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){cameraState.textContent="CAMERA API UNAVAILABLE";instruction.textContent="This browser/WebView does not expose camera access. Update Android System WebView and Chrome, then reopen STARK HOLO.";startBtn.disabled=false;return;}
   try{
     try{
-      stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}});
+      stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}});
     }catch(firstError){
       stream=await navigator.mediaDevices.getUserMedia({audio:false,video:true});
     }
