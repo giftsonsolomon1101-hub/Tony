@@ -13,3 +13,12 @@ The web app now includes a guided rear-camera capture flow at `capture.html`.
 It guides the user through 12 viewpoints and exports the captured JPEG images plus capture metadata as a ZIP package.
 
 **Important limitation:** this mission prepares a multi-view image set; it does not yet reconstruct a 3D mesh. A photogrammetry/3D reconstruction engine must process the exported image set before the resulting model can be loaded into the gesture-controlled Three.js viewer. A single photo cannot reveal unseen surfaces accurately. The Android WebView wrapper loads the GitHub Pages web app, so the capture page is available through the live web experience when deployed.
+
+
+## Mission 04 — Load reconstructed 3D models
+
+The hologram viewer now accepts local `.glb` and `.gltf` files using Three.js GLTFLoader. Use **LOAD 3D MODEL** on the home screen. Imported models replace the demo object and can be rotated with one-hand tracking and scaled with the pinch gesture. Two-hand spread animates mesh parts outward where the imported model has separable mesh nodes.
+
+For the most reliable phone import, use a self-contained `.glb` file (textures embedded). A `.gltf` file with separate external texture/binary files may not load when selected alone.
+
+**Current boundary:** Mission 03 captures and exports multi-angle photos; Mission 04 loads an already reconstructed 3D file. These missions do not yet perform photogrammetry reconstruction on the phone. That requires a reconstruction engine or processing service capable of turning the photo set into a mesh.
