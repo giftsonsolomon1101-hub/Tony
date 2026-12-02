@@ -22,3 +22,17 @@ The hologram viewer now accepts local `.glb` and `.gltf` files using Three.js GL
 For the most reliable phone import, use a self-contained `.glb` file (textures embedded). A `.gltf` file with separate external texture/binary files may not load when selected alone.
 
 **Current boundary:** Mission 03 captures and exports multi-angle photos; Mission 04 loads an already reconstructed 3D file. These missions do not yet perform photogrammetry reconstruction on the phone. That requires a reconstruction engine or processing service capable of turning the photo set into a mesh.
+
+
+## Mission 05 — Reconstruction workflow bridge (experimental)
+
+STARK now includes a guided handoff to WebSfM, a free and open-source browser photogrammetry project. WebSfM processes images locally in the browser (no photo upload), can build dense point clouds and textured meshes, and can export meshes as glTF. It is a beta project and is primarily documented/tested on mapping datasets, so close-range object scans must be treated as experimental.
+
+Phone workflow:
+1. Capture overlapping views in STARK and export the ZIP.
+2. Extract the ZIP in the phone's Files app.
+3. Open the WebSfM reconstruction link from STARK, create a project, and import the extracted photos.
+4. Run the image alignment, dense reconstruction and mesh/texture stages; export a glTF mesh.
+5. Return to STARK HOLO and use LOAD 3D MODEL. Prefer a self-contained GLB if your export tool offers it; separate-file glTF packages may need all companion files together.
+
+The reconstruction is not yet embedded inside the STARK APK. WebSfM is a separate browser-based engine, is in beta, and large projects may exceed phone memory or GPU limits. Its output should be checked before relying on it. Photos remain on the device when processed in WebSfM.
