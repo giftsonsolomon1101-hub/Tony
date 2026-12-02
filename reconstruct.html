@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050914">
+<title>STARK HOLO — Reconstruction</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050914;color:#dffaff;font-family:Arial,sans-serif;min-height:100vh}
+header{padding:18px;background:#071321;border-bottom:1px solid #174056}a{color:#55eaff}header a{text-decoration:none;font-size:12px}
+main{max-width:720px;margin:auto;padding:16px}.panel{background:#091827;border:1px solid #174056;border-radius:9px;padding:17px;margin:14px 0}
+.kicker{font-size:9px;letter-spacing:2px;color:#55eaff}h1{font-size:24px;margin:8px 0}h2{font-size:15px;margin:0 0 10px}
+p,li{font-size:13px;line-height:1.6;color:#b4c9d3}ol{padding-left:20px}li{margin:9px 0}
+button{width:100%;padding:15px;border:1px solid #55eaff;background:#07364b;color:#e2fcff;border-radius:4px;font-weight:bold;letter-spacing:1px}
+.note{border-left:2px solid #e3a84d;padding-left:11px;color:#d9c18e;font-size:12px}
+.small{font-size:11px;color:#8faab7}
+</style>
+</head>
+<body>
+<header><a href="./index.html">← STARK HOLO</a></header>
+<main>
+<section class="panel">
+<div class="kicker">MISSION 05 · EXPERIMENTAL RECONSTRUCTION</div>
+<h1>Turn photos into a 3D mesh</h1>
+<p>STARK's capture tool collects the photos. This experimental bridge opens WebSfM, a separate free, open-source photogrammetry app that can build textured meshes in your browser without uploading your photos.</p>
+<a href="https://websfm.app/" target="_blank" rel="noopener"><button type="button">OPEN WEB SFM RECONSTRUCTOR</button></a>
+<p class="small">WebSfM is beta. It is a separate project, not built into STARK yet.</p>
+</section>
+<section class="panel">
+<h2>Phone workflow</h2>
+<ol>
+<li>Go back to 3D CAPTURE, take overlapping photos around a still object, and export the ZIP.</li>
+<li>Open your phone's Files app and extract the ZIP into a folder.</li>
+<li>Open WebSfM above, create a project, and add the extracted JPG photos.</li>
+<li>Run image alignment, dense reconstruction, then create and texture a mesh.</li>
+<li>Export the mesh as glTF. If the exporter offers a single-file GLB, choose that.</li>
+<li>Return to STARK HOLO and tap LOAD 3D MODEL to open the exported model.</li>
+</ol>
+</section>
+<section class="panel">
+<h2>Important limitations</h2>
+<p class="note">This is not yet a one-tap, built-in reconstruction engine. The handoff uses a separate browser tool and requires manual import/export.</p>
+<p>WebSfM is a beta project, and its strongest tested workflows are mapping/survey datasets. Close-range object reconstruction is experimental. Large photo sets can exceed an Android phone's available memory or graphics capability. Start with a small test set of about 12–20 sharp, overlapping photos.</p>
+<p>A single photo cannot reveal hidden surfaces. Transparent, shiny, featureless, moving or changing objects may reconstruct poorly. Keep the object still and move the camera around it.</p>
+</section>
+</main>
+</body>
+</html>
