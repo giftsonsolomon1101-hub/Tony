@@ -24,12 +24,14 @@
     </section>
     <section class="object-label">
       <span class="eyebrow">VIRTUAL OBJECT</span>
-      <strong>HOLO TEST MODEL</strong>
+      <strong id="objectName">HOLO TEST MODEL</strong>
       <small>Gesture-controlled 3D demonstration</small>
     </section>
     <div class="controls">
       <button id="start">START CAMERA</button>
       <button id="reset" class="secondary">RESET MODEL</button>
+      <button id="importModel" class="secondary">LOAD 3D MODEL</button>
+      <input id="modelFile" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" hidden>
       <a class="capture-link" href="./capture.html">3D CAPTURE</a>
     </div>
     <footer>
