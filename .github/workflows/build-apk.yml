@@ -4,6 +4,12 @@ on:
   push:
     paths:
       - 'android/**'
+      - 'index.html'
+      - 'app.js'
+      - 'style.css'
+      - 'capture.html'
+      - 'capture.js'
+      - 'capture.css'
       - '.github/workflows/build-apk.yml'
 
 jobs:
