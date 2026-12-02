@@ -10,6 +10,7 @@ on:
       - 'capture.html'
       - 'capture.js'
       - 'capture.css'
+      - 'reconstruct.html'
       - '.github/workflows/build-apk.yml'
 
 jobs:
