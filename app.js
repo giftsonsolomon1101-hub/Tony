@@ -17,7 +17,9 @@ const root=new THREE.Group();scene.add(root);
 const cyan=new THREE.MeshStandardMaterial({color:0x28dff5,metalness:.65,roughness:.24,emissive:0x063746});
 const blue=new THREE.MeshStandardMaterial({color:0x2879ad,metalness:.55,roughness:.3,emissive:0x061d3c});
 const white=new THREE.MeshStandardMaterial({color:0xc5faff,metalness:.35,roughness:.22,emissive:0x12333b});
-const parts=[];\nlet importedModel=null, importedMeshes=[];\nconst gltfLoader=new GLTFLoader();
+const parts=[];
+let importedModel=null, importedMeshes=[];
+const gltfLoader=new GLTFLoader();
 function addPart(g,m,pos,dir){const mesh=new THREE.Mesh(g,m);mesh.position.set(...pos);mesh.userData.home=new THREE.Vector3(...pos);mesh.userData.dir=new THREE.Vector3(...dir);root.add(mesh);parts.push(mesh);}
 addPart(new THREE.BoxGeometry(1.55,1.05,.72),blue,[0,0,0],[0,0,0]);
 addPart(new THREE.BoxGeometry(.48,.48,.82),cyan,[-1.12,0,0],[-1,0,0]);
