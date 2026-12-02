@@ -17,7 +17,8 @@
 <div class="actions"><button id="start">START CAMERA</button><button id="snap" disabled>CAPTURE ANGLE</button></div>
 <button id="reset" class="ghost">RESET CAPTURE</button>
 </section>
-<section class="result-card"><h2>Capture session</h2><p id="sessionInfo">No photos captured yet.</p><button id="export" disabled>EXPORT PHOTO SET</button><p class="notice">This creates a multi-angle photo package. 3D reconstruction is not active in this build yet; the package is prepared for the reconstruction engine in a later mission.</p></section>
+<section class="result-card"><h2>Capture session</h2><p id="sessionInfo">No photos captured yet.</p><button id="export" disabled>EXPORT PHOTO SET</button>
+<a class="reconstruct-link" href="./reconstruct.html">OPEN RECONSTRUCTION WORKFLOW</a><p class="notice">This creates a multi-angle photo package. Continue to the reconstruction workflow to create a mesh, then load the exported model in STARK HOLO.</p></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script type="module" src="./capture.js"></script>
