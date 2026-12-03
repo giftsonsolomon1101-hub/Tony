@@ -22,7 +22,11 @@ import android.content.Context;
 public class MainActivity extends Activity {
     private static final int REQ_MIC = 41;
     private AnalyzerView visualizer;
-    private TextView status, peak, level, bands, warning;
+    private MeterView meter;
+    private TextView status, peak, level, bands, warning, stats;
+    private volatile boolean paused = false;
+    private double averageDb = -90, maxDb = -90;
+    private long meterSamples = 0;
     private volatile boolean running = false;
     private AudioRecord recorder;
     private Thread worker;
@@ -46,13 +50,17 @@ public class MainActivity extends Activity {
         root.setPadding(20,20,20,18); root.setBackgroundColor(Color.rgb(9,7,19));
         root.addView(label("STARK  //  SOUND ANALYZER",20,Color.rgb(205,177,255)));
         status = label("CHURCH AV MODE  •  STANDBY",12,Color.rgb(120,225,170)); root.addView(status);
-        visualizer = new AnalyzerView(this); root.addView(visualizer,new LinearLayout.LayoutParams(-1,0,1));
+        meter = new MeterView(this); root.addView(meter,new LinearLayout.LayoutParams(-1,430));
+        stats = label("AVERAGE  -- dBFS        MAX  -- dBFS",16,Color.WHITE); root.addView(stats);
+        visualizer = new AnalyzerView(this); root.addView(visualizer,new LinearLayout.LayoutParams(-1,150));
         peak = label("PEAK FREQUENCY   -- Hz",18,Color.WHITE); root.addView(peak);
         level = label("INPUT LEVEL   -- dBFS",18,Color.WHITE); root.addView(level);
         bands = label("LOW --    MID --    HIGH --",14,Color.rgb(194,165,255)); root.addView(bands);
         warning = label("FEEDBACK WATCH: INACTIVE",14,Color.rgb(120,225,170)); root.addView(warning);
         root.addView(label("dBFS is relative digital level, not calibrated acoustic SPL.",11,Color.LTGRAY));
         Button start = new Button(this); start.setText("START LIVE ANALYSIS"); start.setOnClickListener(v -> startAnalysis()); root.addView(start);
+        Button pause = new Button(this); pause.setText("PAUSE / RESUME"); pause.setOnClickListener(v -> { paused = !paused; status.setText(paused ? "● ANALYSIS PAUSED" : "● LIVE INPUT  •  44.1 kHz"); }); root.addView(pause);
+        Button reset = new Button(this); reset.setText("RESET AVERAGE / MAX"); reset.setOnClickListener(v -> { averageDb=-90; maxDb=-90; meterSamples=0; if(stats!=null)stats.setText("AVERAGE  -- dBFS        MAX  -- dBFS"); if(meter!=null)meter.invalidate(); }); root.addView(reset);
         Button stop = new Button(this); stop.setText("STOP"); stop.setOnClickListener(v -> stopAnalysis()); root.addView(stop);
         setContentView(root);
     }
@@ -95,13 +103,18 @@ public class MainActivity extends Activity {
                 }
                 spectrum=bins; peakHz=maxI*sr/(double)n; low=l; mid=m; high=h;
                 final double d=Math.max(-90,Math.min(0,dbfs)), f=peakHz, lo=low, mi=mid, hi=high;
-                runOnUiThread(() -> updateUi(d,f,lo,mi,hi));
+                if (!paused) runOnUiThread(() -> updateUi(d,f,lo,mi,hi));
             }
         },"StarkAudioAnalyzer");
         worker.start();
     }
 
     private void updateUi(double d,double hz,double l,double m,double h){
+        if (meterSamples == 0) averageDb=d; else averageDb += (d-averageDb)/(Math.min(++meterSamples,120));
+        if (meterSamples == 0) meterSamples=1;
+        maxDb=Math.max(maxDb,d);
+        if(stats!=null)stats.setText(String.format("AVERAGE  %.1f dBFS        MAX  %.1f dBFS",averageDb,maxDb));
+        if(meter!=null){meter.setLevel(d);meter.invalidate();}
         peak.setText(String.format("PEAK FREQUENCY   %.0f Hz",hz));
         level.setText(String.format("INPUT LEVEL   %.1f dBFS",d));
         bands.setText(String.format("LOW %.2f    MID %.2f    HIGH %.2f",l,m,h));
@@ -115,7 +128,7 @@ public class MainActivity extends Activity {
         running=false;
         if(recorder!=null){try{recorder.stop();}catch(Exception ignored){} recorder.release();recorder=null;}
         if(status!=null)status.setText("CHURCH AV MODE  •  STOPPED");
-        if(warning!=null)warning.setText("FEEDBACK WATCH: INACTIVE");
+        if(warning!=null)warning.setText("FEEDBACK WATCH: INACTIVE"); paused=false;
     }
 
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){
@@ -134,6 +147,35 @@ public class MainActivity extends Activity {
                 int u=i+j,v=i+j+len/2;double vr=re[v]*wr-im[v]*wi,vi=re[v]*wi+im[v]*wr;
                 re[v]=re[u]-vr;im[v]=im[u]-vi;re[u]+=vr;im[u]+=vi;
                 double nw=wr*wr0-wi*wi0;wi=wr*wi0+wi*wr0;wr=nw;}}}
+    }
+
+    class MeterView extends View {
+        private final Paint p = new Paint(3);
+        private float current = -90;
+        MeterView(Context c){super(c);}
+        void setLevel(double db){current=(float)Math.max(-90,Math.min(0,db));}
+        @Override protected void onDraw(Canvas c){
+            super.onDraw(c); c.drawColor(Color.rgb(27,28,31));
+            float top=38, bottom=getHeight()-24, barW=Math.min(54,getWidth()*0.12f);
+            float center=getWidth()*0.48f, barLeft=center-barW/2, barRight=center+barW/2;
+            p.setTextSize(15); p.setStrokeWidth(2);
+            for(int db=-90;db<=0;db+=10){
+                float y=bottom-(db+90)/90f*(bottom-top);
+                p.setColor(db>=-20?Color.rgb(255,105,105):db>=-35?Color.rgb(250,220,115):Color.rgb(225,230,235));
+                c.drawText(String.valueOf(db),center-105,y+5,p);
+                c.drawLine(center-38,y,center-23,y,p);
+                c.drawLine(center+23,y,center+38,y,p);
+            }
+            float levelY=bottom-(current+90)/90f*(bottom-top);
+            p.setColor(Color.rgb(48,220,197)); c.drawRect(barLeft,bottom,barRight,levelY,p);
+            p.setShader(new android.graphics.LinearGradient(0,top,0,bottom,
+                new int[]{Color.rgb(255,100,100),Color.rgb(255,225,120),Color.rgb(48,220,197)},
+                new float[]{0f,0.38f,0.72f},android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(barLeft,top,barRight,bottom,p); p.setShader(null);
+            p.setColor(Color.WHITE); p.setTextSize(14);
+            c.drawText("LIVE INPUT LEVEL  •  dBFS",18,22,p);
+            p.setTextSize(18); c.drawText(String.format(java.util.Locale.US,"%.1f",current),barRight+22,Math.max(top+20,levelY),p);
+        }
     }
 
     class AnalyzerView extends View{
