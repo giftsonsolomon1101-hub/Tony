@@ -18,6 +18,12 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.BitmapDrawable;
+import android.util.Base64;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 
 public class MainActivity extends Activity {
     private static final int REQ_MIC = 41;
@@ -48,6 +54,16 @@ public class MainActivity extends Activity {
     private void buildUi() {
         LinearLayout root = new LinearLayout(this); root.setOrientation(1);
         root.setPadding(20,20,20,18); root.setBackgroundColor(Color.rgb(9,7,19));
+        try {
+            InputStream in=getAssets().open("zoro_bg.b64");
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            byte[] chunk=new byte[4096]; int count;
+            while((count=in.read(chunk))!=-1) out.write(chunk,0,count);
+            in.close();
+            byte[] imageBytes=Base64.decode(out.toByteArray(),Base64.DEFAULT);
+            Bitmap bitmap=BitmapFactory.decodeByteArray(imageBytes,0,imageBytes.length);
+            if(bitmap!=null){ BitmapDrawable bg=new BitmapDrawable(getResources(),bitmap); bg.setAlpha(135); root.setBackground(bg); }
+        } catch(Exception ignored) { }
         root.addView(label("STARK  //  SOUND ANALYZER",20,Color.rgb(205,177,255)));
         status = label("CHURCH AV MODE  •  STANDBY",12,Color.rgb(120,225,170)); root.addView(status);
         meter = new MeterView(this); root.addView(meter,new LinearLayout.LayoutParams(-1,430));
