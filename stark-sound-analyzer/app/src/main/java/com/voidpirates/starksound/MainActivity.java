@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         root.addView(status);
 
         LinearLayout analysisRow = new LinearLayout(this);
-        analysisRow.setOrientation(LinearLayout.HORIZONTAL);
+        analysisRow.setOrientation(LinearLayout.VERTICAL);
         analysisRow.setGravity(Gravity.CENTER_VERTICAL);
 
         LinearLayout meterCard=new LinearLayout(this); meterCard.setOrientation(1);
@@ -104,8 +104,8 @@ public class MainActivity extends Activity {
         meterCard.addView(meterRow);
         stats=label("AVG --.-   MAX --.- dBFS",10,Color.WHITE);
         stats.setTypeface(null,1); meterCard.addView(stats);
-        LinearLayout.LayoutParams meterPanelParams = new LinearLayout.LayoutParams(0, 300, 1.08f);
-        meterPanelParams.setMargins(0, 0, 5, 0);
+        LinearLayout.LayoutParams meterPanelParams = new LinearLayout.LayoutParams(-1, 300);
+        meterPanelParams.setMargins(0, 0, 0, 10);
         analysisRow.addView(meterCard, meterPanelParams);
 
         LinearLayout spectrumCard=new LinearLayout(this); spectrumCard.setOrientation(1);
@@ -113,11 +113,11 @@ public class MainActivity extends Activity {
         spectrumCard.setBackground(panel(0xE8171725,0x665F4A7D));
         spectrumCard.addView(sectionTitle("REAL-TIME FREQUENCY ANALYSIS"));
         visualizer=new AnalyzerView(this);
-        spectrumCard.addView(visualizer,new LinearLayout.LayoutParams(-1,230));
-        LinearLayout.LayoutParams spectrumPanelParams = new LinearLayout.LayoutParams(0, 300, 0.92f);
-        spectrumPanelParams.setMargins(5, 0, 0, 0);
+        spectrumCard.addView(visualizer,new LinearLayout.LayoutParams(-1,130));
+        LinearLayout.LayoutParams spectrumPanelParams = new LinearLayout.LayoutParams(-1, 180);
+        spectrumPanelParams.setMargins(0, 0, 0, 0);
         analysisRow.addView(spectrumCard, spectrumPanelParams);
-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,300);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
         cp.setMargins(0,14,0,10); root.addView(analysisRow,cp);
 
         LinearLayout dataCard=new LinearLayout(this); dataCard.setOrientation(1);
