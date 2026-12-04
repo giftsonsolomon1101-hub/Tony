@@ -36,7 +36,8 @@ public class MainActivity extends Activity {
     private volatile boolean running = false;
     private AudioRecord recorder;
     private Thread worker;
-    private volatile float[] spectrum = new float[48];
+    private volatile float[] spectrum = new float[31];
+    private double peakHoldDb = -90;
     private volatile double dbfs = -90, peakHz = 0, low = 0, mid = 0, high = 0;
 
     @Override public void onCreate(Bundle b) {
@@ -143,7 +144,7 @@ public class MainActivity extends Activity {
         Button reset=new Button(this); reset.setText("RESET PEAK / AVERAGE");
         reset.setTextColor(Color.WHITE); reset.setAllCaps(false);
         reset.setBackground(panel(0xFF263640,0xFF526B77));
-        reset.setOnClickListener(v -> { averageDb=-90; maxDb=-90; meterSamples=0; stats.setText("AVG  --.- dBFS       PEAK MAX  --.- dBFS"); meter.invalidate(); });
+        reset.setOnClickListener(v -> { averageDb=-90; maxDb=-90; peakHoldDb=-90; meterSamples=0; stats.setText("AVG  --.- dBFS       PEAK MAX  --.- dBFS"); meter.invalidate(); meterRight.invalidate(); });
         root.addView(reset,buttonParams());
         Button stop=new Button(this); stop.setText("STOP INPUT");
         stop.setTextColor(Color.WHITE); stop.setAllCaps(false);
@@ -179,38 +180,48 @@ public class MainActivity extends Activity {
             while(running){
                 int got=recorder.read(buf,0,n);
                 if(got<=0) continue;
-                double sum=0; double[] re=new double[n],im=new double[n];
+                double sum=0, samplePeak=0; double[] re=new double[n],im=new double[n];
                 for(int i=0;i<n;i++){
                     double x=(i<got?buf[i]/32768.0:0); sum+=x*x;
+                    samplePeak=Math.max(samplePeak,Math.abs(x));
                     re[i]=x*(0.5-0.5*Math.cos(2*Math.PI*i/(n-1)));
                 }
                 dbfs=20*Math.log10(Math.sqrt(sum/Math.max(1,got))+1e-9);
+                final double samplePeakDb=20*Math.log10(samplePeak+1e-9);
                 fft(re,im);
-                float[] bins=new float[48]; double max=0; int maxI=0;
+                float[] bins=new float[31]; double[] bandMax=new double[31];
+                double max=0; int maxI=0;
                 double l=0,m=0,h=0;
                 for(int i=1;i<n/2;i++){
                     double mag=Math.sqrt(re[i]*re[i]+im[i]*im[i])/(n/2);
                     double hz=i*sr/(double)n;
                     if(mag>max){max=mag;maxI=i;}
                     if(hz<250)l+=mag;else if(hz<4000)m+=mag;else h+=mag;
-                    int bi=(int)(Math.log(i)/Math.log(n/2)*48);
-                    if(bi>=0&&bi<48)bins[bi]=Math.max(bins[bi],(float)Math.min(1,mag*18));
+                    if(hz>=20 && hz<=20000){
+                        int bi=(int)(Math.log(hz/20.0)/Math.log(1000.0)*31.0);
+                        if(bi>=0&&bi<31)bandMax[bi]=Math.max(bandMax[bi],mag);
+                    }
+                }
+                for(int b=0;b<31;b++){
+                    double bandDb=20*Math.log10(bandMax[b]*2.0+1e-9);
+                    bins[b]=(float)Math.max(0,Math.min(1,(bandDb+80.0)/80.0));
                 }
                 spectrum=bins; peakHz=maxI*sr/(double)n; low=l; mid=m; high=h;
                 final double d=Math.max(-90,Math.min(0,dbfs)), f=peakHz, lo=low, mi=mid, hi=high;
-                if (!paused) runOnUiThread(() -> updateUi(d,f,lo,mi,hi));
+                if (!paused) runOnUiThread(() -> updateUi(d,f,lo,mi,hi,samplePeakDb));
             }
         },"StarkAudioAnalyzer");
         worker.start();
     }
 
-    private void updateUi(double d,double hz,double l,double m,double h){
+    private void updateUi(double d,double hz,double l,double m,double h,double samplePeakDb){
         if (meterSamples == 0) averageDb=d; else averageDb += (d-averageDb)/(Math.min(++meterSamples,120));
         if (meterSamples == 0) meterSamples=1;
-        maxDb=Math.max(maxDb,d);
-        if(stats!=null)stats.setText(String.format("AVERAGE  %.1f dBFS        MAX  %.1f dBFS",averageDb,maxDb));
-        if(meter!=null){meter.setLevel(d);meter.invalidate();}
-        if(meterRight!=null){meterRight.setLevel(d);meterRight.invalidate();}
+        maxDb=Math.max(maxDb,samplePeakDb);
+        peakHoldDb=Math.max(samplePeakDb,peakHoldDb-0.08);
+        if(stats!=null)stats.setText(String.format("AVG %.1f   PEAK %.1f dBFS",averageDb,maxDb));
+        if(meter!=null){meter.setLevel(d,peakHoldDb);meter.invalidate();}
+        if(meterRight!=null){meterRight.setLevel(d,peakHoldDb);meterRight.invalidate();}
         peak.setText(String.format("PEAK FREQUENCY   %.0f Hz",hz));
         level.setText(String.format("INPUT LEVEL   %.1f dBFS",d));
         bands.setText(String.format("LOW %.2f    MID %.2f    HIGH %.2f",l,m,h));
@@ -247,10 +258,10 @@ public class MainActivity extends Activity {
 
     class MeterView extends View {
         private final Paint p = new Paint(3);
-        private float current = -90;
+        private float current = -90, peakHold = -90;
         private final String channelLabel;
         MeterView(Context c, String label){super(c);channelLabel=label;}
-        void setLevel(double db){current=(float)Math.max(-90,Math.min(0,db));}
+        void setLevel(double db,double hold){current=(float)Math.max(-90,Math.min(0,db));peakHold=(float)Math.max(-90,Math.min(0,hold));}
         @Override protected void onDraw(Canvas c){
             super.onDraw(c); c.drawColor(Color.rgb(27,28,31));
             float top=34, bottom=getHeight()-35, barW=Math.min(22,getWidth()*0.28f);
@@ -266,6 +277,8 @@ public class MainActivity extends Activity {
                 c.drawLine(barRight+1,y,barRight+3,y,p);
             }
             float levelY=bottom-(current+90)/90f*(bottom-top);
+            float holdY=bottom-(peakHold+90)/90f*(bottom-top);
+            p.setColor(Color.WHITE); p.setStrokeWidth(3); c.drawLine(barLeft-5,holdY,barRight+5,holdY,p);
             p.setColor(Color.rgb(48,220,197)); c.drawRect(barLeft,bottom,barRight,levelY,p);
             p.setShader(new android.graphics.LinearGradient(0,top,0,bottom,
                 new int[]{Color.rgb(255,100,100),Color.rgb(255,225,120),Color.rgb(48,220,197)},
@@ -286,7 +299,7 @@ public class MainActivity extends Activity {
             p.setColor(Color.rgb(169,112,255));
             for(int i=0;i<a.length;i++){float h=a[i]*(getHeight()-35),x=gap+i*(bw+gap);
                 c.drawRoundRect(new RectF(x,getHeight()-h-10,x+bw,getHeight()-10),5,5,p);}
-            p.setColor(Color.rgb(175,145,220));p.setTextSize(12);c.drawText("LIVE SPECTRUM",10,18,p);
+            p.setColor(Color.rgb(175,145,220));p.setTextSize(12);c.drawText("31-BAND RTA  •  LIVE",10,18,p);
         }
     }
 }
