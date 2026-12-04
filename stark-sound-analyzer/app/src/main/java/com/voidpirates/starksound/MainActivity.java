@@ -28,7 +28,7 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
     private static final int REQ_MIC = 41;
     private AnalyzerView visualizer;
-    private MeterView meter;
+    private MeterView meter, meterRight;
     private TextView status, peak, level, bands, warning, stats;
     private volatile boolean paused = false;
     private double averageDb = -90, maxDb = -90;
@@ -87,8 +87,17 @@ public class MainActivity extends Activity {
         meterCard.setPadding(12,10,12,10);
         meterCard.setBackground(panel(0xE8172228,0x665B7880));
         meterCard.addView(sectionTitle("INPUT METER  /  DIGITAL LEVEL"));
-        meter=new MeterView(this);
-        meterCard.addView(meter,new LinearLayout.LayoutParams(-1,360));
+        LinearLayout meterRow = new LinearLayout(this);
+        meterRow.setOrientation(LinearLayout.HORIZONTAL);
+        meter = new MeterView(this, "LEFT");
+        meterRight = new MeterView(this, "RIGHT");
+        LinearLayout.LayoutParams meterSide = new LinearLayout.LayoutParams(0, 360, 1f);
+        meterSide.setMargins(3, 0, 3, 0);
+        meterRow.addView(meter, meterSide);
+        LinearLayout.LayoutParams meterSideRight = new LinearLayout.LayoutParams(0, 360, 1f);
+        meterSideRight.setMargins(3, 0, 3, 0);
+        meterRow.addView(meterRight, meterSideRight);
+        meterCard.addView(meterRow);
         stats=label("AVG  --.- dBFS       PEAK MAX  --.- dBFS",14,Color.WHITE);
         stats.setTypeface(null,1); meterCard.addView(stats);
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
@@ -192,6 +201,7 @@ public class MainActivity extends Activity {
         maxDb=Math.max(maxDb,d);
         if(stats!=null)stats.setText(String.format("AVERAGE  %.1f dBFS        MAX  %.1f dBFS",averageDb,maxDb));
         if(meter!=null){meter.setLevel(d);meter.invalidate();}
+        if(meterRight!=null){meterRight.setLevel(d);meterRight.invalidate();}
         peak.setText(String.format("PEAK FREQUENCY   %.0f Hz",hz));
         level.setText(String.format("INPUT LEVEL   %.1f dBFS",d));
         bands.setText(String.format("LOW %.2f    MID %.2f    HIGH %.2f",l,m,h));
@@ -229,7 +239,8 @@ public class MainActivity extends Activity {
     class MeterView extends View {
         private final Paint p = new Paint(3);
         private float current = -90;
-        MeterView(Context c){super(c);}
+        private final String channelLabel;
+        MeterView(Context c, String label){super(c);channelLabel=label;}
         void setLevel(double db){current=(float)Math.max(-90,Math.min(0,db));}
         @Override protected void onDraw(Canvas c){
             super.onDraw(c); c.drawColor(Color.rgb(27,28,31));
@@ -250,7 +261,9 @@ public class MainActivity extends Activity {
                 new float[]{0f,0.38f,0.72f},android.graphics.Shader.TileMode.CLAMP));
             c.drawRect(barLeft,top,barRight,bottom,p); p.setShader(null);
             p.setColor(Color.WHITE); p.setTextSize(14);
-            c.drawText("LIVE INPUT LEVEL  •  dBFS",18,22,p);
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setTextSize(16); c.drawText(channelLabel, center, 22, p);
+            p.setTextAlign(Paint.Align.LEFT);
             p.setTextSize(18); c.drawText(String.format(java.util.Locale.US,"%.1f",current),barRight+22,Math.max(top+20,levelY),p);
         }
     }
