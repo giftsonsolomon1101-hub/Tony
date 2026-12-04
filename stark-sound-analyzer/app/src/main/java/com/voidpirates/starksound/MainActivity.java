@@ -28,7 +28,7 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
     private static final int REQ_MIC = 41;
     private AnalyzerView visualizer;
-    private MeterView meter, meterRight;
+    private MeterView meter;
     private TextView status, peak, level, bands, warning, stats;
     private volatile boolean paused = false;
     private double averageDb = -90, maxDb = -90;
@@ -92,17 +92,8 @@ public class MainActivity extends Activity {
         meterCard.setPadding(12,10,12,10);
         meterCard.setBackground(panel(0xE8172228,0x665B7880));
         meterCard.addView(sectionTitle("INPUT METER  /  DIGITAL LEVEL"));
-        LinearLayout meterRow = new LinearLayout(this);
-        meterRow.setOrientation(LinearLayout.HORIZONTAL);
-        meter = new MeterView(this, "LEFT");
-        meterRight = new MeterView(this, "RIGHT");
-        LinearLayout.LayoutParams meterSide = new LinearLayout.LayoutParams(0, 220, 1f);
-        meterSide.setMargins(3, 0, 3, 0);
-        meterRow.addView(meter, meterSide);
-        LinearLayout.LayoutParams meterSideRight = new LinearLayout.LayoutParams(0, 220, 1f);
-        meterSideRight.setMargins(3, 0, 3, 0);
-        meterRow.addView(meterRight, meterSideRight);
-        meterCard.addView(meterRow);
+        meter = new MeterView(this, "INPUT");
+        meterCard.addView(meter, new LinearLayout.LayoutParams(-1, 220));
         stats=label("AVG --.-   MAX --.- dBFS",10,Color.WHITE);
         stats.setTypeface(null,1); meterCard.addView(stats);
         LinearLayout.LayoutParams meterPanelParams = new LinearLayout.LayoutParams(-1, 300);
@@ -144,7 +135,7 @@ public class MainActivity extends Activity {
         Button reset=new Button(this); reset.setText("RESET PEAK / AVERAGE");
         reset.setTextColor(Color.WHITE); reset.setAllCaps(false);
         reset.setBackground(panel(0xFF263640,0xFF526B77));
-        reset.setOnClickListener(v -> { averageDb=-90; maxDb=-90; peakHoldDb=-90; meterSamples=0; stats.setText("AVG  --.- dBFS       PEAK MAX  --.- dBFS"); meter.invalidate(); meterRight.invalidate(); });
+        reset.setOnClickListener(v -> { averageDb=-90; maxDb=-90; peakHoldDb=-90; meterSamples=0; stats.setText("AVG  --.- dBFS       PEAK MAX  --.- dBFS"); meter.invalidate(); });
         root.addView(reset,buttonParams());
         Button stop=new Button(this); stop.setText("STOP INPUT");
         stop.setTextColor(Color.WHITE); stop.setAllCaps(false);
@@ -221,7 +212,6 @@ public class MainActivity extends Activity {
         peakHoldDb=Math.max(samplePeakDb,peakHoldDb-0.08);
         if(stats!=null)stats.setText(String.format("AVG %.1f   PEAK %.1f dBFS",averageDb,maxDb));
         if(meter!=null){meter.setLevel(d,peakHoldDb);meter.invalidate();}
-        if(meterRight!=null){meterRight.setLevel(d,peakHoldDb);meterRight.invalidate();}
         peak.setText(String.format("PEAK FREQUENCY   %.0f Hz",hz));
         level.setText(String.format("INPUT LEVEL   %.1f dBFS",d));
         bands.setText(String.format("LOW %.2f    MID %.2f    HIGH %.2f",l,m,h));
