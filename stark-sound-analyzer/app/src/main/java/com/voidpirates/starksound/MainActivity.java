@@ -51,9 +51,22 @@ public class MainActivity extends Activity {
         t.setTextColor(color); t.setGravity(Gravity.CENTER); t.setPadding(8,8,8,8); return t;
     }
 
+    private android.graphics.drawable.GradientDrawable panel(int color, int stroke) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(color); d.setCornerRadius(22);
+        d.setStroke(1, stroke); return d;
+    }
+
+    private TextView sectionTitle(String s) {
+        TextView t=label(s,12,Color.rgb(160,178,190));
+        t.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        t.setLetterSpacing(0.08f); return t;
+    }
+
     private void buildUi() {
         LinearLayout root = new LinearLayout(this); root.setOrientation(1);
-        root.setPadding(20,20,20,18); root.setBackgroundColor(Color.rgb(9,7,19));
+        root.setPadding(16,14,16,18);
+        root.setBackgroundColor(Color.rgb(8,14,18));
         try {
             InputStream in=getAssets().open("zoro_bg.b64");
             ByteArrayOutputStream out=new ByteArrayOutputStream();
@@ -62,23 +75,71 @@ public class MainActivity extends Activity {
             in.close();
             byte[] imageBytes=Base64.decode(out.toByteArray(),Base64.DEFAULT);
             Bitmap bitmap=BitmapFactory.decodeByteArray(imageBytes,0,imageBytes.length);
-            if(bitmap!=null){ BitmapDrawable bg=new BitmapDrawable(getResources(),bitmap); bg.setAlpha(135); root.setBackground(bg); }
+            if(bitmap!=null){ BitmapDrawable bg=new BitmapDrawable(getResources(),bitmap); bg.setAlpha(105); root.setBackground(bg); }
         } catch(Exception ignored) { }
-        root.addView(label("STARK  //  SOUND ANALYZER",20,Color.rgb(205,177,255)));
-        status = label("CHURCH AV MODE  •  STANDBY",12,Color.rgb(120,225,170)); root.addView(status);
-        meter = new MeterView(this); root.addView(meter,new LinearLayout.LayoutParams(-1,430));
-        stats = label("AVERAGE  -- dBFS        MAX  -- dBFS",16,Color.WHITE); root.addView(stats);
-        visualizer = new AnalyzerView(this); root.addView(visualizer,new LinearLayout.LayoutParams(-1,150));
-        peak = label("PEAK FREQUENCY   -- Hz",18,Color.WHITE); root.addView(peak);
-        level = label("INPUT LEVEL   -- dBFS",18,Color.WHITE); root.addView(level);
-        bands = label("LOW --    MID --    HIGH --",14,Color.rgb(194,165,255)); root.addView(bands);
-        warning = label("FEEDBACK WATCH: INACTIVE",14,Color.rgb(120,225,170)); root.addView(warning);
-        root.addView(label("dBFS is relative digital level, not calibrated acoustic SPL.",11,Color.LTGRAY));
-        Button start = new Button(this); start.setText("START LIVE ANALYSIS"); start.setOnClickListener(v -> startAnalysis()); root.addView(start);
-        Button pause = new Button(this); pause.setText("PAUSE / RESUME"); pause.setOnClickListener(v -> { paused = !paused; status.setText(paused ? "● ANALYSIS PAUSED" : "● LIVE INPUT  •  44.1 kHz"); }); root.addView(pause);
-        Button reset = new Button(this); reset.setText("RESET AVERAGE / MAX"); reset.setOnClickListener(v -> { averageDb=-90; maxDb=-90; meterSamples=0; if(stats!=null)stats.setText("AVERAGE  -- dBFS        MAX  -- dBFS"); if(meter!=null)meter.invalidate(); }); root.addView(reset);
-        Button stop = new Button(this); stop.setText("STOP"); stop.setOnClickListener(v -> stopAnalysis()); root.addView(stop);
-        setContentView(root);
+
+        TextView title=label("STARK  /  SOUND ANALYZER",21,Color.WHITE);
+        title.setTypeface(null,1); root.addView(title);
+        status=label("●  CHURCH AV  •  STANDBY  •  44.1 kHz",12,Color.rgb(91,220,173));
+        root.addView(status);
+
+        LinearLayout meterCard=new LinearLayout(this); meterCard.setOrientation(1);
+        meterCard.setPadding(12,10,12,10);
+        meterCard.setBackground(panel(0xE8172228,0x665B7880));
+        meterCard.addView(sectionTitle("INPUT METER  /  DIGITAL LEVEL"));
+        meter=new MeterView(this);
+        meterCard.addView(meter,new LinearLayout.LayoutParams(-1,360));
+        stats=label("AVG  --.- dBFS       PEAK MAX  --.- dBFS",14,Color.WHITE);
+        stats.setTypeface(null,1); meterCard.addView(stats);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
+        cp.setMargins(0,14,0,10); root.addView(meterCard,cp);
+
+        LinearLayout spectrumCard=new LinearLayout(this); spectrumCard.setOrientation(1);
+        spectrumCard.setPadding(12,10,12,10);
+        spectrumCard.setBackground(panel(0xE8171725,0x665F4A7D));
+        spectrumCard.addView(sectionTitle("REAL-TIME FREQUENCY ANALYSIS"));
+        visualizer=new AnalyzerView(this);
+        spectrumCard.addView(visualizer,new LinearLayout.LayoutParams(-1,130));
+        cp=new LinearLayout.LayoutParams(-1,-2); cp.setMargins(0,0,0,10); root.addView(spectrumCard,cp);
+
+        LinearLayout dataCard=new LinearLayout(this); dataCard.setOrientation(1);
+        dataCard.setPadding(12,8,12,8);
+        dataCard.setBackground(panel(0xE8172228,0x665B7880));
+        peak=label("DOMINANT FREQUENCY     -- Hz",15,Color.WHITE); dataCard.addView(peak);
+        level=label("CURRENT INPUT             -- dBFS",15,Color.WHITE); dataCard.addView(level);
+        bands=label("LOW  --     MID  --     HIGH  --",14,Color.rgb(190,170,255)); dataCard.addView(bands);
+        warning=label("FEEDBACK WATCH  •  INACTIVE",13,Color.rgb(91,220,173)); dataCard.addView(warning);
+        TextView note=label("dBFS is a relative digital reading, not calibrated acoustic SPL.",10,Color.LTGRAY);
+        dataCard.addView(note);
+        cp=new LinearLayout.LayoutParams(-1,-2); cp.setMargins(0,0,0,12); root.addView(dataCard,cp);
+
+        Button start=new Button(this); start.setText("START ANALYSIS");
+        start.setTextColor(Color.WHITE); start.setAllCaps(false);
+        start.setBackground(panel(0xFF087F72,0xFF40D7B8));
+        start.setOnClickListener(v -> startAnalysis()); root.addView(start,buttonParams());
+        Button pause=new Button(this); pause.setText("PAUSE  /  RESUME");
+        pause.setTextColor(Color.WHITE); pause.setAllCaps(false);
+        pause.setBackground(panel(0xFF263640,0xFF526B77));
+        pause.setOnClickListener(v -> { paused=!paused; status.setText(paused?"Ⅱ  ANALYSIS PAUSED":"●  LIVE INPUT  •  44.1 kHz"); });
+        root.addView(pause,buttonParams());
+        Button reset=new Button(this); reset.setText("RESET PEAK / AVERAGE");
+        reset.setTextColor(Color.WHITE); reset.setAllCaps(false);
+        reset.setBackground(panel(0xFF263640,0xFF526B77));
+        reset.setOnClickListener(v -> { averageDb=-90; maxDb=-90; meterSamples=0; stats.setText("AVG  --.- dBFS       PEAK MAX  --.- dBFS"); meter.invalidate(); });
+        root.addView(reset,buttonParams());
+        Button stop=new Button(this); stop.setText("STOP INPUT");
+        stop.setTextColor(Color.WHITE); stop.setAllCaps(false);
+        stop.setBackground(panel(0xFF492D35,0xFF9A5965));
+        stop.setOnClickListener(v -> stopAnalysis()); root.addView(stop,buttonParams());
+
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        scroll.setFillViewport(true); scroll.setClipToPadding(false);
+        scroll.addView(root); setContentView(scroll);
+    }
+
+    private LinearLayout.LayoutParams buttonParams() {
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,56);
+        p.setMargins(0,4,0,5); return p;
     }
 
     private void startAnalysis() {
