@@ -83,6 +83,10 @@ public class MainActivity extends Activity {
         status=label("●  CHURCH AV  •  STANDBY  •  44.1 kHz",12,Color.rgb(91,220,173));
         root.addView(status);
 
+        LinearLayout analysisRow = new LinearLayout(this);
+        analysisRow.setOrientation(LinearLayout.HORIZONTAL);
+        analysisRow.setGravity(Gravity.CENTER_VERTICAL);
+
         LinearLayout meterCard=new LinearLayout(this); meterCard.setOrientation(1);
         meterCard.setPadding(12,10,12,10);
         meterCard.setBackground(panel(0xE8172228,0x665B7880));
@@ -91,25 +95,30 @@ public class MainActivity extends Activity {
         meterRow.setOrientation(LinearLayout.HORIZONTAL);
         meter = new MeterView(this, "LEFT");
         meterRight = new MeterView(this, "RIGHT");
-        LinearLayout.LayoutParams meterSide = new LinearLayout.LayoutParams(0, 360, 1f);
+        LinearLayout.LayoutParams meterSide = new LinearLayout.LayoutParams(0, 220, 1f);
         meterSide.setMargins(3, 0, 3, 0);
         meterRow.addView(meter, meterSide);
-        LinearLayout.LayoutParams meterSideRight = new LinearLayout.LayoutParams(0, 360, 1f);
+        LinearLayout.LayoutParams meterSideRight = new LinearLayout.LayoutParams(0, 220, 1f);
         meterSideRight.setMargins(3, 0, 3, 0);
         meterRow.addView(meterRight, meterSideRight);
         meterCard.addView(meterRow);
-        stats=label("AVG  --.- dBFS       PEAK MAX  --.- dBFS",14,Color.WHITE);
+        stats=label("AVG --.-   MAX --.- dBFS",10,Color.WHITE);
         stats.setTypeface(null,1); meterCard.addView(stats);
-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
-        cp.setMargins(0,14,0,10); root.addView(meterCard,cp);
+        LinearLayout.LayoutParams meterPanelParams = new LinearLayout.LayoutParams(0, 300, 1.08f);
+        meterPanelParams.setMargins(0, 0, 5, 0);
+        analysisRow.addView(meterCard, meterPanelParams);
 
         LinearLayout spectrumCard=new LinearLayout(this); spectrumCard.setOrientation(1);
         spectrumCard.setPadding(12,10,12,10);
         spectrumCard.setBackground(panel(0xE8171725,0x665F4A7D));
         spectrumCard.addView(sectionTitle("REAL-TIME FREQUENCY ANALYSIS"));
         visualizer=new AnalyzerView(this);
-        spectrumCard.addView(visualizer,new LinearLayout.LayoutParams(-1,130));
-        cp=new LinearLayout.LayoutParams(-1,-2); cp.setMargins(0,0,0,10); root.addView(spectrumCard,cp);
+        spectrumCard.addView(visualizer,new LinearLayout.LayoutParams(-1,230));
+        LinearLayout.LayoutParams spectrumPanelParams = new LinearLayout.LayoutParams(0, 300, 0.92f);
+        spectrumPanelParams.setMargins(5, 0, 0, 0);
+        analysisRow.addView(spectrumCard, spectrumPanelParams);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,300);
+        cp.setMargins(0,14,0,10); root.addView(analysisRow,cp);
 
         LinearLayout dataCard=new LinearLayout(this); dataCard.setOrientation(1);
         dataCard.setPadding(12,8,12,8);
@@ -244,15 +253,17 @@ public class MainActivity extends Activity {
         void setLevel(double db){current=(float)Math.max(-90,Math.min(0,db));}
         @Override protected void onDraw(Canvas c){
             super.onDraw(c); c.drawColor(Color.rgb(27,28,31));
-            float top=38, bottom=getHeight()-24, barW=Math.min(54,getWidth()*0.12f);
-            float center=getWidth()*0.48f, barLeft=center-barW/2, barRight=center+barW/2;
-            p.setTextSize(15); p.setStrokeWidth(2);
+            float top=34, bottom=getHeight()-35, barW=Math.min(22,getWidth()*0.28f);
+            float center=getWidth()*0.56f, barLeft=center-barW/2, barRight=center+barW/2;
+            p.setTextSize(10); p.setStrokeWidth(1.5f);
             for(int db=-90;db<=0;db+=10){
                 float y=bottom-(db+90)/90f*(bottom-top);
                 p.setColor(db>=-20?Color.rgb(255,105,105):db>=-35?Color.rgb(250,220,115):Color.rgb(225,230,235));
-                c.drawText(String.valueOf(db),center-105,y+5,p);
-                c.drawLine(center-38,y,center-23,y,p);
-                c.drawLine(center+23,y,center+38,y,p);
+                p.setTextAlign(Paint.Align.RIGHT);
+                c.drawText(String.valueOf(db),barLeft-5,y+4,p);
+                p.setTextAlign(Paint.Align.LEFT);
+                c.drawLine(barLeft-3,y,barLeft-1,y,p);
+                c.drawLine(barRight+1,y,barRight+3,y,p);
             }
             float levelY=bottom-(current+90)/90f*(bottom-top);
             p.setColor(Color.rgb(48,220,197)); c.drawRect(barLeft,bottom,barRight,levelY,p);
@@ -262,9 +273,9 @@ public class MainActivity extends Activity {
             c.drawRect(barLeft,top,barRight,bottom,p); p.setShader(null);
             p.setColor(Color.WHITE); p.setTextSize(14);
             p.setTextAlign(Paint.Align.CENTER);
-            p.setTextSize(16); c.drawText(channelLabel, center, 22, p);
-            p.setTextAlign(Paint.Align.LEFT);
-            p.setTextSize(18); c.drawText(String.format(java.util.Locale.US,"%.1f",current),barRight+22,Math.max(top+20,levelY),p);
+            p.setTextSize(12); c.drawText(channelLabel, center, 19, p);
+            p.setTextSize(11);
+            c.drawText(String.format(java.util.Locale.US,"%.1f",current), center, getHeight()-10, p);
         }
     }
 
@@ -275,7 +286,7 @@ public class MainActivity extends Activity {
             p.setColor(Color.rgb(169,112,255));
             for(int i=0;i<a.length;i++){float h=a[i]*(getHeight()-35),x=gap+i*(bw+gap);
                 c.drawRoundRect(new RectF(x,getHeight()-h-10,x+bw,getHeight()-10),5,5,p);}
-            p.setColor(Color.rgb(175,145,220));p.setTextSize(22);c.drawText("LIVE FREQUENCY SPECTRUM",18,28,p);
+            p.setColor(Color.rgb(175,145,220));p.setTextSize(12);c.drawText("LIVE SPECTRUM",10,18,p);
         }
     }
 }
