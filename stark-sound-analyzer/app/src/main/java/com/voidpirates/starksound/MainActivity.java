@@ -279,11 +279,11 @@ public class MainActivity extends Activity {
             float levelY=bottom-(current+90)/90f*(bottom-top);
             float holdY=bottom-(peakHold+90)/90f*(bottom-top);
             p.setColor(Color.WHITE); p.setStrokeWidth(3); c.drawLine(barLeft-5,holdY,barRight+5,holdY,p);
-            p.setColor(Color.rgb(48,220,197)); c.drawRect(barLeft,bottom,barRight,levelY,p);
+            p.setColor(Color.rgb(12,18,22)); c.drawRect(barLeft,top,barRight,bottom,p);
             p.setShader(new android.graphics.LinearGradient(0,top,0,bottom,
                 new int[]{Color.rgb(255,100,100),Color.rgb(255,225,120),Color.rgb(48,220,197)},
                 new float[]{0f,0.38f,0.72f},android.graphics.Shader.TileMode.CLAMP));
-            c.drawRect(barLeft,top,barRight,bottom,p); p.setShader(null);
+            c.drawRect(barLeft,levelY,barRight,bottom,p); p.setShader(null);
             p.setColor(Color.WHITE); p.setTextSize(14);
             p.setTextAlign(Paint.Align.CENTER);
             p.setTextSize(12); c.drawText(channelLabel, center, 19, p);
