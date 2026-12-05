@@ -13,6 +13,9 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.EditText;
+import java.net.Socket;
+import java.net.InetSocketAddress;
 import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -42,6 +45,9 @@ public class MainActivity extends Activity {
     private volatile float[] spectrum = new float[31];
     private double peakHoldDb = -90;
     private volatile double dbfs = -90, peakHz = 0, low = 0, mid = 0, high = 0;
+    private EditText sqIpInput;
+    private TextView sqConnectionStatus;
+    private volatile boolean sqChecking = false;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -86,6 +92,31 @@ public class MainActivity extends Activity {
         title.setTypeface(null,1); root.addView(title);
         status=label("●  CHURCH AV  •  STANDBY  •  44.1 kHz",12,Color.rgb(91,220,173));
         root.addView(status);
+
+        LinearLayout sqCard=new LinearLayout(this); sqCard.setOrientation(1);
+        sqCard.setPadding(12,10,12,10);
+        sqCard.setBackground(panel(0xE817202B,0xFFB58B45));
+        sqCard.addView(sectionTitle("MIXER LINK  /  ALLEN & HEATH SQ-7"));
+        TextView sqInfo=label("SQ / SQ+ NETWORK MIDI  •  TCP PORT 51325  •  READ-ONLY TEST",11,Color.rgb(235,205,145));
+        sqCard.addView(sqInfo);
+        sqIpInput=new EditText(this);
+        sqIpInput.setSingleLine(true); sqIpInput.setText("192.168.1.100");
+        sqIpInput.setHint("Enter mixer IP address");
+        sqIpInput.setTextColor(Color.WHITE); sqIpInput.setHintTextColor(Color.LTGRAY);
+        sqIpInput.setTextSize(15); sqIpInput.setPadding(14,4,14,4);
+        sqIpInput.setBackground(panel(0xFF18232D,0xFF667987));
+        sqCard.addView(sqIpInput,new LinearLayout.LayoutParams(-1,54));
+        Button sqTest=new Button(this); sqTest.setText("TEST SQ-7 CONNECTION");
+        sqTest.setAllCaps(false); sqTest.setTextColor(Color.WHITE);
+        sqTest.setBackground(panel(0xFF72501B,0xFFE4B45E));
+        sqTest.setOnClickListener(v -> testSqConnection());
+        sqCard.addView(sqTest,buttonParams());
+        sqConnectionStatus=label("MIXER LINK: NOT CONNECTED  •  ENTER IP WHEN NETWORK IS READY",11,Color.LTGRAY);
+        sqCard.addView(sqConnectionStatus);
+        TextView sqSafety=label("Safe test only: STARK opens the SQ MIDI port, reads its initial response, then disconnects. No fader, mute or scene commands are sent.",10,Color.LTGRAY);
+        sqCard.addView(sqSafety);
+        LinearLayout.LayoutParams sqParams=new LinearLayout.LayoutParams(-1,-2);
+        sqParams.setMargins(0,8,0,12); root.addView(sqCard,sqParams);
 
         LinearLayout analysisRow = new LinearLayout(this);
         analysisRow.setOrientation(LinearLayout.VERTICAL);
@@ -160,6 +191,42 @@ public class MainActivity extends Activity {
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
         scroll.setFillViewport(true); scroll.setClipToPadding(false);
         scroll.addView(root); setContentView(scroll);
+    }
+
+    private void testSqConnection() {
+        if (sqChecking) return;
+        final String host=sqIpInput.getText().toString().trim();
+        if (host.isEmpty()) { sqConnectionStatus.setText("ENTER THE SQ-7 IP ADDRESS FIRST"); return; }
+        sqChecking=true;
+        sqConnectionStatus.setText("CHECKING SQ MIDI PORT 51325...");
+        new Thread(() -> {
+            String result;
+            Socket socket=null;
+            try {
+                socket=new Socket();
+                socket.connect(new InetSocketAddress(host,51325),2000);
+                socket.setSoTimeout(1500);
+                byte[] greeting=new byte[96];
+                int received=socket.getInputStream().read(greeting);
+                result=received>0
+                    ? "SQ NETWORK PORT REACHED  •  RECEIVED "+received+" BYTES  •  READ-ONLY TEST PASSED"
+                    : "PORT OPEN  •  NO INITIAL DATA RECEIVED";
+            } catch (java.net.UnknownHostException e) {
+                result="HOST NOT FOUND  •  CHECK THE IP ADDRESS";
+            } catch (java.net.SocketTimeoutException e) {
+                result="CONNECTION TIMEOUT  •  CHECK NETWORK AND SQ IP";
+            } catch (Exception e) {
+                result="NOT CONNECTED  •  CHECK CABLE, NETWORK, IP AND PORT 51325";
+            } finally {
+                if(socket!=null) try { socket.close(); } catch(Exception ignored) {}
+            }
+            final String message=result;
+            runOnUiThread(() -> {
+                sqChecking=false;
+                sqConnectionStatus.setText(message);
+                sqConnectionStatus.setTextColor(message.contains("PASSED")?Color.rgb(120,225,170):Color.rgb(255,190,120));
+            });
+        },"StarkSq7LinkTest").start();
     }
 
     private LinearLayout.LayoutParams buttonParams() {
