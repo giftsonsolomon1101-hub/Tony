@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
         Button reset=new Button(this); reset.setText("RESET PEAK / AVERAGE");
         reset.setTextColor(Color.WHITE); reset.setAllCaps(false);
         reset.setBackground(panel(0xFF263640,0xFF526B77));
-        reset.setOnClickListener(v -> { averageDb=-90; maxDb=-90; peakHoldDb=-90; meterSamples=0; stats.setText("AVG  --.- dBFS       PEAK MAX  --.- dBFS"); meter.invalidate(); });
+        reset.setOnClickListener(v -> { averageDb=-90; maxDb=-90; peakHoldDb=-90; meterSamples=0; clippedSamples=0; stats.setText("AVG  --.- dBFS       PEAK MAX  --.- dBFS"); if(clipStatus!=null)clipStatus.setText("DIGITAL CLIPPING: 0 SAMPLES"); meter.invalidate(); });
         root.addView(reset,buttonParams());
         Button stop=new Button(this); stop.setText("STOP INPUT");
         stop.setTextColor(Color.WHITE); stop.setAllCaps(false);
@@ -187,7 +187,7 @@ public class MainActivity extends Activity {
             try {
             while(running){
                 int got=activeRecorder.read(buf,0,n);
-                if(got<0){ final int error=got; runOnUiThread(() -> status.setText("AUDIO READ ERROR: "+error)); break; }
+                if(got<0){ final int error=got; if(running)runOnUiThread(() -> status.setText("AUDIO READ ERROR: "+error)); break; }
                 if(got==0) continue;
                 double sum=0, samplePeak=0; long clippedNow=0; double[] re=new double[n],im=new double[n];
                 float[] wave=new float[512];
