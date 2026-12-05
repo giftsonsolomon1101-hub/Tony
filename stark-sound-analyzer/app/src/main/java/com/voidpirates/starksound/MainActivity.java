@@ -29,7 +29,10 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 41;
     private AnalyzerView visualizer;
     private MeterView meter;
-    private TextView status, peak, level, bands, warning, stats;
+    private TextView status, peak, level, bands, warning, stats, clipStatus;
+    private SignalView waveformView;
+    private volatile float[] waveformSamples = new float[512];
+    private volatile long clippedSamples = 0;
     private volatile boolean paused = false;
     private double averageDb = -90, maxDb = -90;
     private long meterSamples = 0;
@@ -96,7 +99,7 @@ public class MainActivity extends Activity {
         meterCard.addView(meter, new LinearLayout.LayoutParams(-1, 260));
         stats=label("AVG --.-   MAX --.- dBFS",10,Color.WHITE);
         stats.setTypeface(null,1); meterCard.addView(stats);
-        LinearLayout.LayoutParams meterPanelParams = new LinearLayout.LayoutParams(-1, 340);
+        LinearLayout.LayoutParams meterPanelParams = new LinearLayout.LayoutParams(-1, -2);
         meterPanelParams.setMargins(0, 0, 0, 10);
         analysisRow.addView(meterCard, meterPanelParams);
 
@@ -106,9 +109,21 @@ public class MainActivity extends Activity {
         spectrumCard.addView(sectionTitle("REAL-TIME FREQUENCY ANALYSIS"));
         visualizer=new AnalyzerView(this);
         spectrumCard.addView(visualizer,new LinearLayout.LayoutParams(-1,210));
-        LinearLayout.LayoutParams spectrumPanelParams = new LinearLayout.LayoutParams(-1, 260);
+        LinearLayout.LayoutParams spectrumPanelParams = new LinearLayout.LayoutParams(-1, -2);
         spectrumPanelParams.setMargins(0, 0, 0, 0);
         analysisRow.addView(spectrumCard, spectrumPanelParams);
+
+        LinearLayout scopeCard=new LinearLayout(this); scopeCard.setOrientation(1);
+        scopeCard.setPadding(12,10,12,10);
+        scopeCard.setBackground(panel(0xE8172228,0x665B7880));
+        scopeCard.addView(sectionTitle("SIGNAL LAB  /  OSCILLOSCOPE"));
+        waveformView=new SignalView(this);
+        scopeCard.addView(waveformView,new LinearLayout.LayoutParams(-1,150));
+        clipStatus=label("DIGITAL CLIPPING: 0 SAMPLES",12,Color.rgb(120,225,170));
+        scopeCard.addView(clipStatus);
+        LinearLayout.LayoutParams scopeParams=new LinearLayout.LayoutParams(-1,-2);
+        scopeParams.setMargins(0,10,0,0);
+        analysisRow.addView(scopeCard,scopeParams);
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
         cp.setMargins(0,14,0,10); root.addView(analysisRow,cp);
 
@@ -165,16 +180,22 @@ public class MainActivity extends Activity {
         if(recorder.getState()!=AudioRecord.STATE_INITIALIZED){status.setText("MICROPHONE UNAVAILABLE");recorder.release();recorder=null;return;}
         running=true; recorder.startRecording();
         status.setText("● LIVE INPUT  •  44.1 kHz");
+        final AudioRecord activeRecorder=recorder;
         worker=new Thread(() -> {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
             short[] buf=new short[n];
+            try {
             while(running){
-                int got=recorder.read(buf,0,n);
-                if(got<=0) continue;
-                double sum=0, samplePeak=0; double[] re=new double[n],im=new double[n];
+                int got=activeRecorder.read(buf,0,n);
+                if(got<0){ final int error=got; runOnUiThread(() -> status.setText("AUDIO READ ERROR: "+error)); break; }
+                if(got==0) continue;
+                double sum=0, samplePeak=0; long clippedNow=0; double[] re=new double[n],im=new double[n];
+                float[] wave=new float[512];
+                for(int w=0;w<wave.length;w++){int idx=(int)((long)w*got/wave.length);wave[w]=buf[Math.min(got-1,idx)]/32768f;}
                 for(int i=0;i<n;i++){
                     double x=(i<got?buf[i]/32768.0:0); sum+=x*x;
                     samplePeak=Math.max(samplePeak,Math.abs(x));
+                    if(i<got && Math.abs(buf[i])>=32760) clippedNow++;
                     re[i]=x*(0.5-0.5*Math.cos(2*Math.PI*i/(n-1)));
                 }
                 dbfs=20*Math.log10(Math.sqrt(sum/Math.max(1,got))+1e-9);
@@ -197,17 +218,21 @@ public class MainActivity extends Activity {
                     double bandDb=20*Math.log10(bandMax[b]*2.0+1e-9);
                     bins[b]=(float)Math.max(0,Math.min(1,(bandDb+80.0)/80.0));
                 }
-                spectrum=bins; peakHz=maxI*sr/(double)n; low=l; mid=m; high=h;
+                spectrum=bins; waveformSamples=wave; clippedSamples+=clippedNow; peakHz=maxI*sr/(double)n; low=l; mid=m; high=h;
                 final double d=Math.max(-90,Math.min(0,dbfs)), f=peakHz, lo=low, mi=mid, hi=high;
-                if (!paused) runOnUiThread(() -> updateUi(d,f,lo,mi,hi,samplePeakDb));
+                final long clipTotal=clippedSamples;
+                if (!paused) runOnUiThread(() -> updateUi(d,f,lo,mi,hi,samplePeakDb,clipTotal));
             }
+            } catch (Exception e) {
+                runOnUiThread(() -> status.setText("AUDIO INPUT STOPPED — RESTART ANALYSIS"));
+            } finally { running=false; }
         },"StarkAudioAnalyzer");
         worker.start();
     }
 
-    private void updateUi(double d,double hz,double l,double m,double h,double samplePeakDb){
-        if (meterSamples == 0) averageDb=d; else averageDb += (d-averageDb)/(Math.min(++meterSamples,120));
-        if (meterSamples == 0) meterSamples=1;
+    private void updateUi(double d,double hz,double l,double m,double h,double samplePeakDb,long clipTotal){
+        if (meterSamples == 0) { averageDb=d; meterSamples=1; }
+        else { meterSamples++; averageDb += (d-averageDb)/Math.min(meterSamples,120); }
         maxDb=Math.max(maxDb,samplePeakDb);
         peakHoldDb=Math.max(samplePeakDb,peakHoldDb-0.08);
         if(stats!=null)stats.setText(String.format("AVG %.1f   PEAK %.1f dBFS",averageDb,maxDb));
@@ -219,11 +244,19 @@ public class MainActivity extends Activity {
         warning.setText(alert?"FEEDBACK WATCH: CHECK MIC / SPEAKERS":"FEEDBACK WATCH: NO STRONG PEAK ALERT");
         warning.setTextColor(alert?Color.rgb(255,170,90):Color.rgb(120,225,170));
         visualizer.invalidate();
+        if(waveformView!=null)waveformView.invalidate();
+        if(clipStatus!=null){clipStatus.setText("DIGITAL CLIPPING: "+clipTotal+" SAMPLES");clipStatus.setTextColor(clipTotal>0?Color.rgb(255,150,90):Color.rgb(120,225,170));}
     }
 
     private void stopAnalysis(){
         running=false;
-        if(recorder!=null){try{recorder.stop();}catch(Exception ignored){} recorder.release();recorder=null;}
+        AudioRecord old=recorder; recorder=null;
+        if(old!=null){try{old.stop();}catch(Exception ignored){} }
+        Thread oldWorker=worker; worker=null;
+        if(oldWorker!=null && oldWorker!=Thread.currentThread()){
+            try{oldWorker.join(700);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        }
+        if(old!=null){try{old.release();}catch(Exception ignored){}}
         if(status!=null)status.setText("CHURCH AV MODE  •  STOPPED");
         if(warning!=null)warning.setText("FEEDBACK WATCH: INACTIVE"); paused=false;
     }
@@ -279,6 +312,26 @@ public class MainActivity extends Activity {
             p.setTextSize(12); c.drawText(channelLabel, center, 19, p);
             p.setTextSize(11);
             c.drawText(String.format(java.util.Locale.US,"%.1f",current), center, getHeight()-10, p);
+        }
+    }
+
+    class SignalView extends View {
+        private final Paint p=new Paint(3);
+        SignalView(Context c){super(c);}
+        @Override protected void onDraw(Canvas c){
+            super.onDraw(c); c.drawColor(Color.rgb(12,18,24));
+            float midY=getHeight()/2f;
+            p.setColor(0x553FC9B0); p.setStrokeWidth(1);
+            c.drawLine(0,midY,getWidth(),midY,p);
+            c.drawLine(0,midY-getHeight()*0.35f,getWidth(),midY-getHeight()*0.35f,p);
+            c.drawLine(0,midY+getHeight()*0.35f,getWidth(),midY+getHeight()*0.35f,p);
+            float[] samples=waveformSamples; p.setColor(Color.rgb(80,230,190)); p.setStrokeWidth(2f);
+            for(int i=1;i<samples.length;i++){
+                float x1=(i-1)*getWidth()/(float)(samples.length-1),x2=i*getWidth()/(float)(samples.length-1);
+                float y1=midY-samples[i-1]*getHeight()*0.42f,y2=midY-samples[i]*getHeight()*0.42f;
+                c.drawLine(x1,y1,x2,y2,p);
+            }
+            p.setColor(Color.LTGRAY);p.setTextSize(10);c.drawText("LIVE PCM WAVEFORM",8,14,p);
         }
     }
 
