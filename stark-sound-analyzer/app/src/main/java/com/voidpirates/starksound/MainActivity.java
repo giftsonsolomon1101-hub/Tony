@@ -93,10 +93,10 @@ public class MainActivity extends Activity {
         meterCard.setBackground(panel(0xE8172228,0x665B7880));
         meterCard.addView(sectionTitle("INPUT METER  /  DIGITAL LEVEL"));
         meter = new MeterView(this, "INPUT");
-        meterCard.addView(meter, new LinearLayout.LayoutParams(-1, 220));
+        meterCard.addView(meter, new LinearLayout.LayoutParams(-1, 260));
         stats=label("AVG --.-   MAX --.- dBFS",10,Color.WHITE);
         stats.setTypeface(null,1); meterCard.addView(stats);
-        LinearLayout.LayoutParams meterPanelParams = new LinearLayout.LayoutParams(-1, 300);
+        LinearLayout.LayoutParams meterPanelParams = new LinearLayout.LayoutParams(-1, 340);
         meterPanelParams.setMargins(0, 0, 0, 10);
         analysisRow.addView(meterCard, meterPanelParams);
 
@@ -105,8 +105,8 @@ public class MainActivity extends Activity {
         spectrumCard.setBackground(panel(0xE8171725,0x665F4A7D));
         spectrumCard.addView(sectionTitle("REAL-TIME FREQUENCY ANALYSIS"));
         visualizer=new AnalyzerView(this);
-        spectrumCard.addView(visualizer,new LinearLayout.LayoutParams(-1,130));
-        LinearLayout.LayoutParams spectrumPanelParams = new LinearLayout.LayoutParams(-1, 180);
+        spectrumCard.addView(visualizer,new LinearLayout.LayoutParams(-1,210));
+        LinearLayout.LayoutParams spectrumPanelParams = new LinearLayout.LayoutParams(-1, 260);
         spectrumPanelParams.setMargins(0, 0, 0, 0);
         analysisRow.addView(spectrumCard, spectrumPanelParams);
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
@@ -148,7 +148,7 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout.LayoutParams buttonParams() {
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,56);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,68);
         p.setMargins(0,4,0,5); return p;
     }
 
@@ -254,8 +254,8 @@ public class MainActivity extends Activity {
         void setLevel(double db,double hold){current=(float)Math.max(-90,Math.min(0,db));peakHold=(float)Math.max(-90,Math.min(0,hold));}
         @Override protected void onDraw(Canvas c){
             super.onDraw(c); c.drawColor(Color.rgb(27,28,31));
-            float top=34, bottom=getHeight()-35, barW=Math.min(22,getWidth()*0.28f);
-            float center=getWidth()*0.56f, barLeft=center-barW/2, barRight=center+barW/2;
+            float top=34, bottom=getHeight()-35, barW=Math.min(76,getWidth()*0.42f);
+            float center=getWidth()*0.52f, barLeft=center-barW/2, barRight=center+barW/2;
             p.setTextSize(10); p.setStrokeWidth(1.5f);
             for(int db=-90;db<=0;db+=10){
                 float y=bottom-(db+90)/90f*(bottom-top);
@@ -285,9 +285,9 @@ public class MainActivity extends Activity {
     class AnalyzerView extends View{
         Paint p=new Paint(3); AnalyzerView(Context c){super(c);}
         @Override protected void onDraw(Canvas c){super.onDraw(c);c.drawColor(Color.rgb(15,11,30));
-            float[] a=spectrum;float gap=5,bw=(getWidth()-gap*(a.length+1))/a.length;
+            float[] a=spectrum;float gap=6,bw=(getWidth()-gap*(a.length+1))/a.length;
             p.setColor(Color.rgb(169,112,255));
-            for(int i=0;i<a.length;i++){float h=a[i]*(getHeight()-35),x=gap+i*(bw+gap);
+            for(int i=0;i<a.length;i++){float h=a[i]*(getHeight()-48),x=gap+i*(bw+gap);
                 c.drawRoundRect(new RectF(x,getHeight()-h-10,x+bw,getHeight()-10),5,5,p);}
             p.setColor(Color.rgb(175,145,220));p.setTextSize(12);c.drawText("31-BAND RTA  •  LIVE",10,18,p);
         }
