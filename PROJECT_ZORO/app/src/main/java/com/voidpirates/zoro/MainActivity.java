@@ -141,7 +141,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         JSONArray history;
         try { history = new JSONArray(memory.getString("history", "[]")); }
         catch (Exception e) { history = new JSONArray(); }
-        history.put(new JSONObject().put("user",user).put("assistant",answer).put("time",System.currentTimeMillis()));
+        try { history.put(new JSONObject().put("user",user).put("assistant",answer).put("time",System.currentTimeMillis())); }
+        catch (org.json.JSONException e) { return; }
         while (history.length() > 100) history.remove(0);
         memory.edit().putString("history",history.toString()).apply();
     }
