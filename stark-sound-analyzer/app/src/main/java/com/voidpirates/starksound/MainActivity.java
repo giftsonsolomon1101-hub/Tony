@@ -30,6 +30,9 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
     private static final int REQ_MIC = 41;
     private AnalyzerView visualizer;
+    private SpectrogramView spectrogramView;
+    private final float[][] spectrogramHistory = new float[48][31];
+    private int spectrogramWriteIndex = 0;
     private MeterView meter;
     private TextView status, peak, level, bands, warning, stats, clipStatus, soundDoctor;
     private SignalView waveformView;
@@ -114,6 +117,18 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams spectrumPanelParams = new LinearLayout.LayoutParams(-1, -2);
         spectrumPanelParams.setMargins(0, 0, 0, 0);
         analysisRow.addView(spectrumCard, spectrumPanelParams);
+
+        LinearLayout spectrogramCard=new LinearLayout(this); spectrogramCard.setOrientation(1);
+        spectrogramCard.setPadding(12,10,12,10);
+        spectrogramCard.setBackground(panel(0xE8171725,0x665F4A7D));
+        spectrogramCard.addView(sectionTitle("LIVE SPECTROGRAM  /  FREQUENCY HISTORY"));
+        spectrogramView=new SpectrogramView(this);
+        spectrogramCard.addView(spectrogramView,new LinearLayout.LayoutParams(-1,170));
+        TextView spectrogramNote=label("TIME  →     LOW FREQUENCY  ↓  HIGH FREQUENCY  ↑",10,Color.LTGRAY);
+        spectrogramCard.addView(spectrogramNote);
+        LinearLayout.LayoutParams spectrogramParams=new LinearLayout.LayoutParams(-1,-2);
+        spectrogramParams.setMargins(0,10,0,0);
+        analysisRow.addView(spectrogramCard,spectrogramParams);
 
         LinearLayout scopeCard=new LinearLayout(this); scopeCard.setOrientation(1);
         scopeCard.setPadding(12,10,12,10);
@@ -229,7 +244,7 @@ public class MainActivity extends Activity {
                     double bandDb=20*Math.log10(bandMax[b]*2.0+1e-9);
                     bins[b]=(float)Math.max(0,Math.min(1,(bandDb+80.0)/80.0));
                 }
-                spectrum=bins; waveformSamples=wave; clippedSamples+=clippedNow; peakHz=maxI*sr/(double)n; low=l; mid=m; high=h;
+                spectrum=bins; addSpectrogramFrame(bins); waveformSamples=wave; clippedSamples+=clippedNow; peakHz=maxI*sr/(double)n; low=l; mid=m; high=h;
                 final double d=Math.max(-90,Math.min(0,dbfs)), f=peakHz, lo=low, mi=mid, hi=high;
                 final long clipTotal=clippedSamples;
                 if (!paused) runOnUiThread(() -> updateUi(d,f,lo,mi,hi,samplePeakDb,clipTotal));
@@ -268,6 +283,7 @@ public class MainActivity extends Activity {
         warning.setText(alert?"FEEDBACK WATCH: CHECK MIC / SPEAKERS":"FEEDBACK WATCH: NO STRONG PEAK ALERT");
         warning.setTextColor(alert?Color.rgb(255,170,90):Color.rgb(120,225,170));
         visualizer.invalidate();
+        if(spectrogramView!=null)spectrogramView.invalidate();
         if(waveformView!=null)waveformView.invalidate();
         if(clipStatus!=null){clipStatus.setText("DIGITAL CLIPPING: "+clipTotal+" SAMPLES");clipStatus.setTextColor(clipTotal>0?Color.rgb(255,150,90):Color.rgb(120,225,170));}
     }
@@ -356,6 +372,38 @@ public class MainActivity extends Activity {
                 c.drawLine(x1,y1,x2,y2,p);
             }
             p.setColor(Color.LTGRAY);p.setTextSize(10);c.drawText("LIVE PCM WAVEFORM",8,14,p);
+        }
+    }
+
+    private synchronized void addSpectrogramFrame(float[] frame){
+        System.arraycopy(frame,0,spectrogramHistory[spectrogramWriteIndex],0,31);
+        spectrogramWriteIndex=(spectrogramWriteIndex+1)%spectrogramHistory.length;
+    }
+
+    class SpectrogramView extends View{
+        private final Paint paint=new Paint(3);
+        SpectrogramView(Context c){super(c);}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            canvas.drawColor(Color.rgb(9,12,25));
+            float cellW=getWidth()/(float)spectrogramHistory.length;
+            float cellH=getHeight()/31f;
+            synchronized(MainActivity.this){
+                for(int x=0;x<spectrogramHistory.length;x++){
+                    int frame=(spectrogramWriteIndex+x)%spectrogramHistory.length;
+                    for(int band=0;band<31;band++){
+                        float v=spectrogramHistory[frame][band];
+                        int red=(int)(35+Math.min(1,v)*190);
+                        int green=(int)(25+Math.min(1,v)*95);
+                        int blue=(int)(75+Math.min(1,v)*170);
+                        paint.setColor(Color.rgb(Math.min(255,red),Math.min(255,green),Math.min(255,blue)));
+                        float top=getHeight()-(band+1)*cellH;
+                        canvas.drawRect(x*cellW,top,(x+1)*cellW+1,top+cellH+1,paint);
+                    }
+                }
+            }
+            paint.setColor(Color.WHITE);paint.setTextSize(11);
+            canvas.drawText("RECENT AUDIO ENERGY  •  LIVE",8,14,paint);
         }
     }
 
