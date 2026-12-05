@@ -16,6 +16,7 @@ import android.widget.TextView;
 import android.widget.EditText;
 import java.net.Socket;
 import java.net.InetSocketAddress;
+import java.io.InputStream;
 import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -48,6 +49,13 @@ public class MainActivity extends Activity {
     private EditText sqIpInput;
     private TextView sqConnectionStatus;
     private volatile boolean sqChecking = false;
+    private volatile boolean sqListening = false;
+    private volatile Socket sqSocket;
+    private Thread sqWorker;
+    private EditText sqMidiChannelInput;
+    private TextView sqLiveStatus;
+    private SqFaderView sqFaderView;
+    private final int[] sqFaderValues = new int[32];
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -115,6 +123,30 @@ public class MainActivity extends Activity {
         sqCard.addView(sqConnectionStatus);
         TextView sqSafety=label("Safe test only: STARK opens the SQ MIDI port, reads its initial response, then disconnects. No fader, mute or scene commands are sent.",10,Color.LTGRAY);
         sqCard.addView(sqSafety);
+        sqMidiChannelInput=new EditText(this);
+        sqMidiChannelInput.setSingleLine(true); sqMidiChannelInput.setText("2");
+        sqMidiChannelInput.setHint("SQ DAW MIDI channel (1-16)");
+        sqMidiChannelInput.setInputType(2); sqMidiChannelInput.setTextColor(Color.WHITE);
+        sqMidiChannelInput.setTextSize(14); sqMidiChannelInput.setPadding(14,2,14,2);
+        sqMidiChannelInput.setBackground(panel(0xFF18232D,0xFF667987));
+        sqCard.addView(label("DAW CONTROL MIDI CHANNEL  (SQ MAIN MIDI CHANNEL + 1)",10,Color.LTGRAY));
+        sqCard.addView(sqMidiChannelInput,new LinearLayout.LayoutParams(-1,48));
+        Button sqListen=new Button(this); sqListen.setText("CONNECT LIVE FADER MONITOR");
+        sqListen.setAllCaps(false); sqListen.setTextColor(Color.WHITE);
+        sqListen.setBackground(panel(0xFF174B42,0xFF40D7B8));
+        sqListen.setOnClickListener(v -> startSqMonitor());
+        sqCard.addView(sqListen,buttonParams());
+        Button sqDisconnect=new Button(this); sqDisconnect.setText("DISCONNECT SQ MONITOR");
+        sqDisconnect.setAllCaps(false); sqDisconnect.setTextColor(Color.WHITE);
+        sqDisconnect.setBackground(panel(0xFF492D35,0xFF9A5965));
+        sqDisconnect.setOnClickListener(v -> stopSqMonitor());
+        sqCard.addView(sqDisconnect,buttonParams());
+        sqLiveStatus=label("LIVE MONITOR: DISCONNECTED",11,Color.LTGRAY);
+        sqCard.addView(sqLiveStatus);
+        TextView faderNote=label("MIDI FADER POSITION ONLY — NOT AUDIO SIGNAL LEVEL. Strips 1–32 are user-assignable on the SQ-7.",10,Color.rgb(235,205,145));
+        sqCard.addView(faderNote);
+        sqFaderView=new SqFaderView(this);
+        sqCard.addView(sqFaderView,new LinearLayout.LayoutParams(-1,190));
         LinearLayout.LayoutParams sqParams=new LinearLayout.LayoutParams(-1,-2);
         sqParams.setMargins(0,8,0,12); root.addView(sqCard,sqParams);
 
@@ -229,6 +261,81 @@ public class MainActivity extends Activity {
         },"StarkSq7LinkTest").start();
     }
 
+    private void startSqMonitor() {
+        if(sqListening) return;
+        final String host=sqIpInput.getText().toString().trim();
+        int midiChannel;
+        try { midiChannel=Integer.parseInt(sqMidiChannelInput.getText().toString().trim()); }
+        catch(Exception e) { sqLiveStatus.setText("ENTER MIDI CHANNEL 1–16"); return; }
+        if(host.isEmpty() || midiChannel<1 || midiChannel>16) {
+            sqLiveStatus.setText("CHECK MIXER IP AND MIDI CHANNEL 1–16"); return;
+        }
+        final int expectedStatus=0xB0+(midiChannel-1);
+        sqListening=true;
+        sqLiveStatus.setText("CONNECTING TO SQ MIDI STREAM...");
+        sqWorker=new Thread(() -> {
+            Socket socket=new Socket();
+            try {
+                socket.connect(new InetSocketAddress(host,51325),3000);
+                socket.setSoTimeout(0);
+                sqSocket=socket;
+                runOnUiThread(() -> {
+                    if(sqLiveStatus!=null) {
+                        sqLiveStatus.setText("CONNECTED • LISTENING FOR MIDI FADER STRIPS");
+                        sqLiveStatus.setTextColor(Color.rgb(120,225,170));
+                    }
+                });
+                InputStream input=socket.getInputStream();
+                int runningStatus=-1, dataCount=0, firstData=0;
+                while(sqListening) {
+                    int value=input.read();
+                    if(value<0) break;
+                    value &= 0xFF;
+                    if(value>=0xF8) continue;
+                    if((value&0x80)!=0) {
+                        if(value>=0xF0) { runningStatus=-1; dataCount=0; }
+                        else { runningStatus=value; dataCount=0; }
+                        continue;
+                    }
+                    if(runningStatus<0) continue;
+                    if(dataCount==0) { firstData=value; dataCount=1; }
+                    else {
+                        int second=value; dataCount=0;
+                        if(runningStatus==expectedStatus && firstData>=0 && firstData<32) {
+                            final int strip=firstData, position=second;
+                            sqFaderValues[strip]=position;
+                            runOnUiThread(() -> { if(sqFaderView!=null) sqFaderView.invalidate(); });
+                        }
+                    }
+                }
+            } catch(Exception e) {
+                if(sqListening) runOnUiThread(() -> {
+                    if(sqLiveStatus!=null) sqLiveStatus.setText("SQ LINK LOST • CHECK NETWORK / MIDI CHANNEL");
+                });
+            } finally {
+                try { socket.close(); } catch(Exception ignored) {}
+                sqSocket=null; sqListening=false;
+                runOnUiThread(() -> {
+                    if(sqLiveStatus!=null) {
+                        sqLiveStatus.setText("LIVE MONITOR: DISCONNECTED");
+                        sqLiveStatus.setTextColor(Color.LTGRAY);
+                    }
+                });
+            }
+        },"StarkSq7MidiMonitor");
+        sqWorker.start();
+    }
+
+    private void stopSqMonitor() {
+        sqListening=false;
+        Socket socket=sqSocket; sqSocket=null;
+        if(socket!=null) try { socket.close(); } catch(Exception ignored) {}
+        if(sqLiveStatus!=null) {
+            sqLiveStatus.setText("LIVE MONITOR: DISCONNECTED");
+            sqLiveStatus.setTextColor(Color.LTGRAY);
+        }
+    }
+
     private LinearLayout.LayoutParams buttonParams() {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,68);
         p.setMargins(0,4,0,5); return p;
@@ -333,7 +440,7 @@ public class MainActivity extends Activity {
         if(r==REQ_MIC&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startAnalysis();
         else status.setText("MICROPHONE PERMISSION DENIED");
     }
-    @Override protected void onDestroy(){stopAnalysis();super.onDestroy();}
+    @Override protected void onDestroy(){stopSqMonitor();stopAnalysis();super.onDestroy();}
 
     private static void fft(double[] re,double[] im){
         int n=re.length;
@@ -344,6 +451,29 @@ public class MainActivity extends Activity {
                 int u=i+j,v=i+j+len/2;double vr=re[v]*wr-im[v]*wi,vi=re[v]*wi+im[v]*wr;
                 re[v]=re[u]-vr;im[v]=im[u]-vi;re[u]+=vr;im[u]+=vi;
                 double nw=wr*wr0-wi*wi0;wi=wr*wi0+wi*wr0;wr=nw;}}}
+    }
+
+    class SqFaderView extends View {
+        private final Paint p=new Paint(3);
+        SqFaderView(Context c){super(c);}
+        @Override protected void onDraw(Canvas c) {
+            super.onDraw(c); c.drawColor(Color.rgb(12,18,24));
+            float cellW=getWidth()/8f, cellH=getHeight()/4f;
+            p.setTextSize(10); p.setTextAlign(Paint.Align.CENTER);
+            for(int i=0;i<32;i++) {
+                int row=i/8, col=i%8, value=sqFaderValues[i];
+                float left=col*cellW+5, right=(col+1)*cellW-5;
+                float top=row*cellH+20, bottom=(row+1)*cellH-8;
+                p.setColor(Color.LTGRAY);
+                c.drawText("STRIP "+(i+1), (left+right)/2, row*cellH+12,p);
+                p.setColor(0xFF263640); c.drawRoundRect(new RectF(left,top,right,bottom),5,5,p);
+                float fill=bottom-(bottom-top)*(value/127f);
+                p.setColor(Color.rgb(66,196,164));
+                c.drawRoundRect(new RectF(left,fill,right,bottom),5,5,p);
+                p.setColor(Color.WHITE);
+                c.drawText(value==0?"—":String.valueOf(value), (left+right)/2,bottom+1,p);
+            }
+        }
     }
 
     class MeterView extends View {
