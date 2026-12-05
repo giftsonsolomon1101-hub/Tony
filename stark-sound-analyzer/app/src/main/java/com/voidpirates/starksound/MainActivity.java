@@ -14,8 +14,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.EditText;
-import java.net.Socket;
-import java.net.InetSocketAddress;
 import java.io.InputStream;
 import android.graphics.Color;
 import android.graphics.Canvas;
@@ -46,16 +44,6 @@ public class MainActivity extends Activity {
     private volatile float[] spectrum = new float[31];
     private double peakHoldDb = -90;
     private volatile double dbfs = -90, peakHz = 0, low = 0, mid = 0, high = 0;
-    private EditText sqIpInput;
-    private TextView sqConnectionStatus;
-    private volatile boolean sqChecking = false;
-    private volatile boolean sqListening = false;
-    private volatile Socket sqSocket;
-    private Thread sqWorker;
-    private EditText sqMidiChannelInput;
-    private TextView sqLiveStatus;
-    private SqFaderView sqFaderView;
-    private final int[] sqFaderValues = new int[32];
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -100,55 +88,6 @@ public class MainActivity extends Activity {
         title.setTypeface(null,1); root.addView(title);
         status=label("●  CHURCH AV  •  STANDBY  •  44.1 kHz",12,Color.rgb(91,220,173));
         root.addView(status);
-
-        LinearLayout sqCard=new LinearLayout(this); sqCard.setOrientation(1);
-        sqCard.setPadding(12,10,12,10);
-        sqCard.setBackground(panel(0xE817202B,0xFFB58B45));
-        sqCard.addView(sectionTitle("MIXER LINK  /  ALLEN & HEATH SQ7+ / SQ-7"));
-        TextView sqInfo=label("SQ / SQ+ NETWORK MIDI  •  TCP PORT 51325  •  READ-ONLY TEST",11,Color.rgb(235,205,145));
-        sqCard.addView(sqInfo);
-        sqIpInput=new EditText(this);
-        sqIpInput.setSingleLine(true); sqIpInput.setText("192.168.1.100");
-        sqIpInput.setHint("Enter mixer IP address");
-        sqIpInput.setTextColor(Color.WHITE); sqIpInput.setHintTextColor(Color.LTGRAY);
-        sqIpInput.setTextSize(15); sqIpInput.setPadding(14,4,14,4);
-        sqIpInput.setBackground(panel(0xFF18232D,0xFF667987));
-        sqCard.addView(sqIpInput,new LinearLayout.LayoutParams(-1,54));
-        Button sqTest=new Button(this); sqTest.setText("TEST SQ NETWORK CONNECTION");
-        sqTest.setAllCaps(false); sqTest.setTextColor(Color.WHITE);
-        sqTest.setBackground(panel(0xFF72501B,0xFFE4B45E));
-        sqTest.setOnClickListener(v -> testSqConnection());
-        sqCard.addView(sqTest,buttonParams());
-        sqConnectionStatus=label("MIXER LINK: NOT CONNECTED  •  ENTER IP WHEN NETWORK IS READY",11,Color.LTGRAY);
-        sqCard.addView(sqConnectionStatus);
-        TextView sqSafety=label("Safe test only: STARK opens the SQ MIDI port, reads its initial response, then disconnects. No fader, mute or scene commands are sent.",10,Color.LTGRAY);
-        sqCard.addView(sqSafety);
-        sqMidiChannelInput=new EditText(this);
-        sqMidiChannelInput.setSingleLine(true); sqMidiChannelInput.setText("2");
-        sqMidiChannelInput.setHint("SQ DAW MIDI channel (1-16)");
-        sqMidiChannelInput.setInputType(2); sqMidiChannelInput.setTextColor(Color.WHITE);
-        sqMidiChannelInput.setTextSize(14); sqMidiChannelInput.setPadding(14,2,14,2);
-        sqMidiChannelInput.setBackground(panel(0xFF18232D,0xFF667987));
-        sqCard.addView(label("DAW CONTROL MIDI CHANNEL  (SQ MAIN MIDI CHANNEL + 1)",10,Color.LTGRAY));
-        sqCard.addView(sqMidiChannelInput,new LinearLayout.LayoutParams(-1,48));
-        Button sqListen=new Button(this); sqListen.setText("CONNECT LIVE FADER MONITOR");
-        sqListen.setAllCaps(false); sqListen.setTextColor(Color.WHITE);
-        sqListen.setBackground(panel(0xFF174B42,0xFF40D7B8));
-        sqListen.setOnClickListener(v -> startSqMonitor());
-        sqCard.addView(sqListen,buttonParams());
-        Button sqDisconnect=new Button(this); sqDisconnect.setText("DISCONNECT SQ MONITOR");
-        sqDisconnect.setAllCaps(false); sqDisconnect.setTextColor(Color.WHITE);
-        sqDisconnect.setBackground(panel(0xFF492D35,0xFF9A5965));
-        sqDisconnect.setOnClickListener(v -> stopSqMonitor());
-        sqCard.addView(sqDisconnect,buttonParams());
-        sqLiveStatus=label("LIVE MONITOR: DISCONNECTED",11,Color.LTGRAY);
-        sqCard.addView(sqLiveStatus);
-        TextView faderNote=label("MIDI FADER POSITION ONLY — NOT AUDIO SIGNAL LEVEL. Strips 1–32 are user-assignable on the SQ-7.",10,Color.rgb(235,205,145));
-        sqCard.addView(faderNote);
-        sqFaderView=new SqFaderView(this);
-        sqCard.addView(sqFaderView,new LinearLayout.LayoutParams(-1,190));
-        LinearLayout.LayoutParams sqParams=new LinearLayout.LayoutParams(-1,-2);
-        sqParams.setMargins(0,8,0,12); root.addView(sqCard,sqParams);
 
         LinearLayout analysisRow = new LinearLayout(this);
         analysisRow.setOrientation(LinearLayout.VERTICAL);
@@ -223,117 +162,6 @@ public class MainActivity extends Activity {
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
         scroll.setFillViewport(true); scroll.setClipToPadding(false);
         scroll.addView(root); setContentView(scroll);
-    }
-
-    private void testSqConnection() {
-        if (sqChecking) return;
-        final String host=sqIpInput.getText().toString().trim();
-        if (host.isEmpty()) { sqConnectionStatus.setText("ENTER THE SQ IP ADDRESS FIRST"); return; }
-        sqChecking=true;
-        sqConnectionStatus.setText("CHECKING SQ MIDI PORT 51325...");
-        new Thread(() -> {
-            String result;
-            Socket socket=null;
-            try {
-                socket=new Socket();
-                socket.connect(new InetSocketAddress(host,51325),2000);
-                socket.setSoTimeout(500);
-                Thread.sleep(250);
-                int received=socket.getInputStream().available();
-                result=received>0
-                    ? "SQ NETWORK PORT REACHED  •  MIDI DATA AVAILABLE  •  READ-ONLY TEST PASSED"
-                    : "TCP PORT OPEN  •  NO MIDI DATA YET  •  NETWORK REACHABLE";
-            } catch (java.net.UnknownHostException e) {
-                result="HOST NOT FOUND  •  CHECK THE IP ADDRESS";
-            } catch (java.net.SocketTimeoutException e) {
-                result="CONNECTION TIMEOUT  •  CHECK NETWORK AND SQ IP";
-            } catch (Exception e) {
-                result="NOT CONNECTED  •  CHECK CABLE, NETWORK, IP AND PORT 51325";
-            } finally {
-                if(socket!=null) try { socket.close(); } catch(Exception ignored) {}
-            }
-            final String message=result;
-            runOnUiThread(() -> {
-                sqChecking=false;
-                sqConnectionStatus.setText(message);
-                sqConnectionStatus.setTextColor(message.contains("PASSED")?Color.rgb(120,225,170):Color.rgb(255,190,120));
-            });
-        },"StarkSq7LinkTest").start();
-    }
-
-    private void startSqMonitor() {
-        if(sqListening) return;
-        final String host=sqIpInput.getText().toString().trim();
-        int midiChannel;
-        try { midiChannel=Integer.parseInt(sqMidiChannelInput.getText().toString().trim()); }
-        catch(Exception e) { sqLiveStatus.setText("ENTER MIDI CHANNEL 1–16"); return; }
-        if(host.isEmpty() || midiChannel<1 || midiChannel>16) {
-            sqLiveStatus.setText("CHECK MIXER IP AND MIDI CHANNEL 1–16"); return;
-        }
-        final int expectedStatus=0xB0+(midiChannel-1);
-        sqListening=true;
-        sqLiveStatus.setText("CONNECTING TO SQ MIDI STREAM...");
-        sqWorker=new Thread(() -> {
-            Socket socket=new Socket();
-            try {
-                socket.connect(new InetSocketAddress(host,51325),3000);
-                socket.setSoTimeout(0);
-                sqSocket=socket;
-                runOnUiThread(() -> {
-                    if(sqLiveStatus!=null) {
-                        sqLiveStatus.setText("CONNECTED • LISTENING FOR MIDI FADER STRIPS");
-                        sqLiveStatus.setTextColor(Color.rgb(120,225,170));
-                    }
-                });
-                InputStream input=socket.getInputStream();
-                int runningStatus=-1, dataCount=0, firstData=0;
-                while(sqListening) {
-                    int value=input.read();
-                    if(value<0) break;
-                    value &= 0xFF;
-                    if(value>=0xF8) continue;
-                    if((value&0x80)!=0) {
-                        if(value>=0xF0) { runningStatus=-1; dataCount=0; }
-                        else { runningStatus=value; dataCount=0; }
-                        continue;
-                    }
-                    if(runningStatus<0) continue;
-                    if(dataCount==0) { firstData=value; dataCount=1; }
-                    else {
-                        int second=value; dataCount=0;
-                        if(runningStatus==expectedStatus && firstData>=0 && firstData<32) {
-                            final int strip=firstData, position=second;
-                            sqFaderValues[strip]=position;
-                            runOnUiThread(() -> { if(sqFaderView!=null) sqFaderView.invalidate(); });
-                        }
-                    }
-                }
-            } catch(Exception e) {
-                if(sqListening) runOnUiThread(() -> {
-                    if(sqLiveStatus!=null) sqLiveStatus.setText("SQ LINK LOST • CHECK NETWORK / MIDI CHANNEL");
-                });
-            } finally {
-                try { socket.close(); } catch(Exception ignored) {}
-                sqSocket=null; sqListening=false;
-                runOnUiThread(() -> {
-                    if(sqLiveStatus!=null) {
-                        sqLiveStatus.setText("LIVE MONITOR: DISCONNECTED");
-                        sqLiveStatus.setTextColor(Color.LTGRAY);
-                    }
-                });
-            }
-        },"StarkSq7MidiMonitor");
-        sqWorker.start();
-    }
-
-    private void stopSqMonitor() {
-        sqListening=false;
-        Socket socket=sqSocket; sqSocket=null;
-        if(socket!=null) try { socket.close(); } catch(Exception ignored) {}
-        if(sqLiveStatus!=null) {
-            sqLiveStatus.setText("LIVE MONITOR: DISCONNECTED");
-            sqLiveStatus.setTextColor(Color.LTGRAY);
-        }
     }
 
     private LinearLayout.LayoutParams buttonParams() {
@@ -440,7 +268,7 @@ public class MainActivity extends Activity {
         if(r==REQ_MIC&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startAnalysis();
         else status.setText("MICROPHONE PERMISSION DENIED");
     }
-    @Override protected void onDestroy(){stopSqMonitor();stopAnalysis();super.onDestroy();}
+    @Override protected void onDestroy(){stopAnalysis();super.onDestroy();}
 
     private static void fft(double[] re,double[] im){
         int n=re.length;
@@ -451,29 +279,6 @@ public class MainActivity extends Activity {
                 int u=i+j,v=i+j+len/2;double vr=re[v]*wr-im[v]*wi,vi=re[v]*wi+im[v]*wr;
                 re[v]=re[u]-vr;im[v]=im[u]-vi;re[u]+=vr;im[u]+=vi;
                 double nw=wr*wr0-wi*wi0;wi=wr*wi0+wi*wr0;wr=nw;}}}
-    }
-
-    class SqFaderView extends View {
-        private final Paint p=new Paint(3);
-        SqFaderView(Context c){super(c);}
-        @Override protected void onDraw(Canvas c) {
-            super.onDraw(c); c.drawColor(Color.rgb(12,18,24));
-            float cellW=getWidth()/8f, cellH=getHeight()/4f;
-            p.setTextSize(10); p.setTextAlign(Paint.Align.CENTER);
-            for(int i=0;i<32;i++) {
-                int row=i/8, col=i%8, value=sqFaderValues[i];
-                float left=col*cellW+5, right=(col+1)*cellW-5;
-                float top=row*cellH+20, bottom=(row+1)*cellH-8;
-                p.setColor(Color.LTGRAY);
-                c.drawText("STRIP "+(i+1), (left+right)/2, row*cellH+12,p);
-                p.setColor(0xFF263640); c.drawRoundRect(new RectF(left,top,right,bottom),5,5,p);
-                float fill=bottom-(bottom-top)*(value/127f);
-                p.setColor(Color.rgb(66,196,164));
-                c.drawRoundRect(new RectF(left,fill,right,bottom),5,5,p);
-                p.setColor(Color.WHITE);
-                c.drawText(value==0?"—":String.valueOf(value), (left+right)/2,bottom+1,p);
-            }
-        }
     }
 
     class MeterView extends View {
