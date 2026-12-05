@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
         LinearLayout sqCard=new LinearLayout(this); sqCard.setOrientation(1);
         sqCard.setPadding(12,10,12,10);
         sqCard.setBackground(panel(0xE817202B,0xFFB58B45));
-        sqCard.addView(sectionTitle("MIXER LINK  /  ALLEN & HEATH SQ-7"));
+        sqCard.addView(sectionTitle("MIXER LINK  /  ALLEN & HEATH SQ7+ / SQ-7"));
         TextView sqInfo=label("SQ / SQ+ NETWORK MIDI  •  TCP PORT 51325  •  READ-ONLY TEST",11,Color.rgb(235,205,145));
         sqCard.addView(sqInfo);
         sqIpInput=new EditText(this);
@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
         sqIpInput.setTextSize(15); sqIpInput.setPadding(14,4,14,4);
         sqIpInput.setBackground(panel(0xFF18232D,0xFF667987));
         sqCard.addView(sqIpInput,new LinearLayout.LayoutParams(-1,54));
-        Button sqTest=new Button(this); sqTest.setText("TEST SQ-7 CONNECTION");
+        Button sqTest=new Button(this); sqTest.setText("TEST SQ NETWORK CONNECTION");
         sqTest.setAllCaps(false); sqTest.setTextColor(Color.WHITE);
         sqTest.setBackground(panel(0xFF72501B,0xFFE4B45E));
         sqTest.setOnClickListener(v -> testSqConnection());
@@ -196,7 +196,7 @@ public class MainActivity extends Activity {
     private void testSqConnection() {
         if (sqChecking) return;
         final String host=sqIpInput.getText().toString().trim();
-        if (host.isEmpty()) { sqConnectionStatus.setText("ENTER THE SQ-7 IP ADDRESS FIRST"); return; }
+        if (host.isEmpty()) { sqConnectionStatus.setText("ENTER THE SQ IP ADDRESS FIRST"); return; }
         sqChecking=true;
         sqConnectionStatus.setText("CHECKING SQ MIDI PORT 51325...");
         new Thread(() -> {
