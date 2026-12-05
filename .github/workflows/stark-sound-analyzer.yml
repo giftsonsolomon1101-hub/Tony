@@ -31,3 +31,5 @@ jobs:
           name: STARK-SOUND-ANALYZER-debug
           path: stark-sound-analyzer/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+# SQ-7 read-only MIDI monitor build validation.
