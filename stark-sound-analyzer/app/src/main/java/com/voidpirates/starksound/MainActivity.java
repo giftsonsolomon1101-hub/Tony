@@ -237,12 +237,12 @@ public class MainActivity extends Activity {
             try {
                 socket=new Socket();
                 socket.connect(new InetSocketAddress(host,51325),2000);
-                socket.setSoTimeout(1500);
-                byte[] greeting=new byte[96];
-                int received=socket.getInputStream().read(greeting);
+                socket.setSoTimeout(500);
+                Thread.sleep(250);
+                int received=socket.getInputStream().available();
                 result=received>0
-                    ? "SQ NETWORK PORT REACHED  •  RECEIVED "+received+" BYTES  •  READ-ONLY TEST PASSED"
-                    : "PORT OPEN  •  NO INITIAL DATA RECEIVED";
+                    ? "SQ NETWORK PORT REACHED  •  MIDI DATA AVAILABLE  •  READ-ONLY TEST PASSED"
+                    : "TCP PORT OPEN  •  NO MIDI DATA YET  •  NETWORK REACHABLE";
             } catch (java.net.UnknownHostException e) {
                 result="HOST NOT FOUND  •  CHECK THE IP ADDRESS";
             } catch (java.net.SocketTimeoutException e) {
