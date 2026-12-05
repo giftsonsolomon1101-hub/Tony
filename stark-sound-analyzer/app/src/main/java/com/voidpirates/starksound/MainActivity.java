@@ -221,6 +221,8 @@ public class MainActivity extends Activity {
         worker=new Thread(() -> {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
             short[] buf=new short[n];
+            int tonalPersistence=0;
+            double previousTonalHz=0;
             try {
             while(running){
                 int got=activeRecorder.read(buf,0,n);
@@ -240,9 +242,11 @@ public class MainActivity extends Activity {
                 fft(re,im);
                 float[] bins=new float[31]; double[] bandMax=new double[31];
                 double max=0; int maxI=0;
+                double[] fftMagnitudes=new double[n/2];
                 double l=0,m=0,h=0;
                 for(int i=1;i<n/2;i++){
                     double mag=Math.sqrt(re[i]*re[i]+im[i]*im[i])/(n/2);
+                    fftMagnitudes[i]=mag;
                     double hz=i*sr/(double)n;
                     if(mag>max){max=mag;maxI=i;}
                     if(hz<250)l+=mag;else if(hz<4000)m+=mag;else h+=mag;
@@ -255,10 +259,22 @@ public class MainActivity extends Activity {
                     double bandDb=20*Math.log10(bandMax[b]*2.0+1e-9);
                     bins[b]=(float)Math.max(0,Math.min(1,(bandDb+80.0)/80.0));
                 }
-                spectrum=bins; addSpectrogramFrame(bins); waveformSamples=wave; clippedSamples+=clippedNow; peakHz=maxI*sr/(double)n; low=l; mid=m; high=h;
+                double neighborEnergy=0; int neighborCount=0;
+                for(int offset=3;offset<=10;offset++){
+                    if(maxI-offset>0){neighborEnergy+=fftMagnitudes[maxI-offset];neighborCount++;}
+                    if(maxI+offset<fftMagnitudes.length){neighborEnergy+=fftMagnitudes[maxI+offset];neighborCount++;}
+                }
+                double prominenceDb=20*Math.log10((max+1e-12)/(neighborEnergy/Math.max(1,neighborCount)+1e-12));
+                double detectedHz=maxI*sr/(double)n;
+                boolean narrowTone=detectedHz>=500&&detectedHz<=5000&&prominenceDb>=7.0&&dbfs>-42;
+                if(narrowTone && (previousTonalHz==0 || Math.abs(detectedHz-previousTonalHz)/previousTonalHz<0.035)) tonalPersistence++;
+                else tonalPersistence=narrowTone?1:0;
+                previousTonalHz=narrowTone?detectedHz:0;
+                final boolean possibleRing=tonalPersistence>=6;
+                spectrum=bins; addSpectrogramFrame(bins); waveformSamples=wave; clippedSamples+=clippedNow; peakHz=detectedHz; low=l; mid=m; high=h;
                 final double d=Math.max(-90,Math.min(0,dbfs)), f=peakHz, lo=low, mi=mid, hi=high;
                 final long clipTotal=clippedSamples;
-                if (!paused) runOnUiThread(() -> updateUi(d,f,lo,mi,hi,samplePeakDb,clipTotal));
+                if (!paused) runOnUiThread(() -> updateUi(d,f,lo,mi,hi,samplePeakDb,clipTotal,possibleRing));
             }
             } catch (Exception e) {
                 runOnUiThread(() -> status.setText("AUDIO INPUT STOPPED — RESTART ANALYSIS"));
@@ -289,7 +305,7 @@ public class MainActivity extends Activity {
         return String.format(java.util.Locale.US,"%.0f Hz • TREBLE: listen for hiss, sibilance or excessive brightness. Check the source and mic placement first.",hz);
     }
 
-    private void updateUi(double d,double hz,double l,double m,double h,double samplePeakDb,long clipTotal){
+    private void updateUi(double d,double hz,double l,double m,double h,double samplePeakDb,long clipTotal,boolean possibleRing){
         if (meterSamples == 0) { averageDb=d; meterSamples=1; }
         else { meterSamples++; averageDb += (d-averageDb)/Math.min(meterSamples,120); }
         maxDb=Math.max(maxDb,samplePeakDb);
@@ -301,9 +317,8 @@ public class MainActivity extends Activity {
         bands.setText(String.format("LOW %.2f    MID %.2f    HIGH %.2f",l,m,h));
         if(soundDoctor!=null) soundDoctor.setText(soundDoctorAdvice(d,l,m,h,clipTotal));
         if(eqCoach!=null) eqCoach.setText(eqCoachAdvice(hz));
-        boolean alert=hz>500&&hz<5000&&d>-24;
-        warning.setText(alert?"FEEDBACK WATCH: CHECK MIC / SPEAKERS":"FEEDBACK WATCH: NO STRONG PEAK ALERT");
-        warning.setTextColor(alert?Color.rgb(255,170,90):Color.rgb(120,225,170));
+        warning.setText(possibleRing?"POSSIBLE NARROWBAND RING: LISTEN / CHECK MIC & SPEAKER POSITION":"TONAL RING DETECTOR: NO PERSISTENT NARROW PEAK");
+        warning.setTextColor(possibleRing?Color.rgb(255,170,90):Color.rgb(120,225,170));
         visualizer.invalidate();
         if(spectrogramView!=null)spectrogramView.invalidate();
         if(waveformView!=null)waveformView.invalidate();
