@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 41;
     private AnalyzerView visualizer;
     private MeterView meter;
-    private TextView status, peak, level, bands, warning, stats, clipStatus;
+    private TextView status, peak, level, bands, warning, stats, clipStatus, soundDoctor;
     private SignalView waveformView;
     private volatile float[] waveformSamples = new float[512];
     private volatile long clippedSamples = 0;
@@ -138,6 +138,15 @@ public class MainActivity extends Activity {
         warning=label("FEEDBACK WATCH  •  INACTIVE",13,Color.rgb(91,220,173)); dataCard.addView(warning);
         TextView note=label("dBFS is a relative digital reading, not calibrated acoustic SPL.",10,Color.LTGRAY);
         dataCard.addView(note);
+
+        LinearLayout doctorCard=new LinearLayout(this); doctorCard.setOrientation(1);
+        doctorCard.setPadding(12,10,12,10);
+        doctorCard.setBackground(panel(0xE8172228,0x665B7880));
+        doctorCard.addView(sectionTitle("SOUND DOCTOR  /  LIVE CHECK"));
+        soundDoctor=label("WAITING FOR LIVE AUDIO ANALYSIS",13,Color.rgb(120,225,170));
+        soundDoctor.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        doctorCard.addView(soundDoctor);
+        cp=new LinearLayout.LayoutParams(-1,-2); cp.setMargins(0,10,0,12); root.addView(doctorCard,cp);
         cp=new LinearLayout.LayoutParams(-1,-2); cp.setMargins(0,0,0,12); root.addView(dataCard,cp);
 
         Button start=new Button(this); start.setText("START ANALYSIS");
@@ -232,6 +241,18 @@ public class MainActivity extends Activity {
         worker.start();
     }
 
+    private String soundDoctorAdvice(double d,double l,double m,double h,long clipTotal){
+        if(clipTotal>0) return "CHECK GAIN: digital near-full-scale samples detected. Reduce input gain and recheck.";
+        if(d < -48) return "INPUT VERY LOW: check mic connection, channel mute, fader and input gain.";
+        if(d > -12) return "LEVEL HOT: signal is close to digital peak. Lower gain slightly and recheck.";
+        double total=l+m+h+1e-9;
+        double lowRatio=l/total, midRatio=m/total, highRatio=h/total;
+        if(lowRatio>0.55) return "BASS-HEAVY: check proximity effect, low-frequency rumble and high-pass filtering.";
+        if(highRatio>0.50) return "BRIGHT / HARSH: inspect treble, sibilance and noisy sources before changing EQ.";
+        if(midRatio>0.58) return "MIDRANGE-DOMINANT: check vocal/instrument balance and listen for boxiness.";
+        return "NO OBVIOUS IMBALANCE: keep listening and compare with the actual room sound.";
+    }
+
     private void updateUi(double d,double hz,double l,double m,double h,double samplePeakDb,long clipTotal){
         if (meterSamples == 0) { averageDb=d; meterSamples=1; }
         else { meterSamples++; averageDb += (d-averageDb)/Math.min(meterSamples,120); }
@@ -242,6 +263,7 @@ public class MainActivity extends Activity {
         peak.setText(String.format("PEAK FREQUENCY   %.0f Hz",hz));
         level.setText(String.format("INPUT LEVEL   %.1f dBFS",d));
         bands.setText(String.format("LOW %.2f    MID %.2f    HIGH %.2f",l,m,h));
+        if(soundDoctor!=null) soundDoctor.setText(soundDoctorAdvice(d,l,m,h,clipTotal));
         boolean alert=hz>500&&hz<5000&&d>-24;
         warning.setText(alert?"FEEDBACK WATCH: CHECK MIC / SPEAKERS":"FEEDBACK WATCH: NO STRONG PEAK ALERT");
         warning.setTextColor(alert?Color.rgb(255,170,90):Color.rgb(120,225,170));
