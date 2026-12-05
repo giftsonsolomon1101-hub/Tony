@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     private final float[][] spectrogramHistory = new float[48][31];
     private int spectrogramWriteIndex = 0;
     private MeterView meter;
-    private TextView status, peak, level, bands, warning, stats, clipStatus, soundDoctor;
+    private TextView status, peak, level, bands, warning, stats, clipStatus, soundDoctor, eqCoach;
     private SignalView waveformView;
     private volatile float[] waveformSamples = new float[512];
     private volatile long clippedSamples = 0;
@@ -162,6 +162,17 @@ public class MainActivity extends Activity {
         soundDoctor.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         doctorCard.addView(soundDoctor);
         cp=new LinearLayout.LayoutParams(-1,-2); cp.setMargins(0,10,0,12); root.addView(doctorCard,cp);
+
+        LinearLayout eqCard=new LinearLayout(this); eqCard.setOrientation(1);
+        eqCard.setPadding(12,10,12,10);
+        eqCard.setBackground(panel(0xE8171725,0x665F4A7D));
+        eqCard.addView(sectionTitle("ADVANCED EQ COACH  /  FREQUENCY GUIDE"));
+        eqCoach=label("Start analysis to identify a frequency range.",13,Color.WHITE);
+        eqCoach.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        eqCard.addView(eqCoach);
+        TextView eqDisclaimer=label("Listening guide only — verify by ear. This app does not control mixer EQ.",10,Color.LTGRAY);
+        eqCard.addView(eqDisclaimer);
+        cp=new LinearLayout.LayoutParams(-1,-2); cp.setMargins(0,0,0,12); root.addView(eqCard,cp);
         cp=new LinearLayout.LayoutParams(-1,-2); cp.setMargins(0,0,0,12); root.addView(dataCard,cp);
 
         Button start=new Button(this); start.setText("START ANALYSIS");
@@ -268,6 +279,16 @@ public class MainActivity extends Activity {
         return "NO OBVIOUS IMBALANCE: keep listening and compare with the actual room sound.";
     }
 
+    private String eqCoachAdvice(double hz){
+        if(hz<=0) return "WAITING FOR A CLEAR FREQUENCY PEAK.";
+        if(hz<80) return String.format(java.util.Locale.US,"%.0f Hz • SUB-BASS: listen for rumble, handling noise or excessive low-end energy. Check mic stand and high-pass filter only if needed.",hz);
+        if(hz<250) return String.format(java.util.Locale.US,"%.0f Hz • BASS: listen for boominess or proximity effect. Compare vocal clarity before reducing low frequencies.",hz);
+        if(hz<500) return String.format(java.util.Locale.US,"%.0f Hz • LOW-MIDS: listen for a muddy or boxy sound. Check stage wash and nearby sources before making a narrow cut.",hz);
+        if(hz<2000) return String.format(java.util.Locale.US,"%.0f Hz • MIDRANGE: important for speech and vocal body. Avoid large cuts; check intelligibility in the room.",hz);
+        if(hz<5000) return String.format(java.util.Locale.US,"%.0f Hz • PRESENCE: affects speech clarity and attack. Listen for harshness or feedback before adjusting.",hz);
+        return String.format(java.util.Locale.US,"%.0f Hz • TREBLE: listen for hiss, sibilance or excessive brightness. Check the source and mic placement first.",hz);
+    }
+
     private void updateUi(double d,double hz,double l,double m,double h,double samplePeakDb,long clipTotal){
         if (meterSamples == 0) { averageDb=d; meterSamples=1; }
         else { meterSamples++; averageDb += (d-averageDb)/Math.min(meterSamples,120); }
@@ -279,6 +300,7 @@ public class MainActivity extends Activity {
         level.setText(String.format("INPUT LEVEL   %.1f dBFS",d));
         bands.setText(String.format("LOW %.2f    MID %.2f    HIGH %.2f",l,m,h));
         if(soundDoctor!=null) soundDoctor.setText(soundDoctorAdvice(d,l,m,h,clipTotal));
+        if(eqCoach!=null) eqCoach.setText(eqCoachAdvice(hz));
         boolean alert=hz>500&&hz<5000&&d>-24;
         warning.setText(alert?"FEEDBACK WATCH: CHECK MIC / SPEAKERS":"FEEDBACK WATCH: NO STRONG PEAK ALERT");
         warning.setTextColor(alert?Color.rgb(255,170,90):Color.rgb(120,225,170));
