@@ -243,20 +243,20 @@ public class MainActivity extends Activity {
     private void shareSessionReport() {
         StringBuilder report=new StringBuilder();
         String time=new java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a",java.util.Locale.getDefault()).format(new java.util.Date());
-        report.append("STARK SOUND ANALYZER — CHURCH AV SERVICE REPORT\\n");
-        report.append(time).append("\\n\\nPRE-SERVICE CHECKLIST\\n");
+        report.append("STARK SOUND ANALYZER — CHURCH AV SERVICE REPORT\n");
+        report.append(time).append("\n\nPRE-SERVICE CHECKLIST\n");
         int done=0;
         for(int i=0;i<missionChecks.length;i++){
             boolean checked=missionChecks[i].isChecked();
             if(checked)done++;
-            report.append(checked?"[x] ":"[ ] ").append(missionChecks[i].getText()).append("\\n");
+            report.append(checked?"[x] ":"[ ] ").append(missionChecks[i].getText()).append("\n");
         }
-        report.append("\\nCHECKLIST: ").append(done).append("/").append(missionChecks.length).append(" completed\\n");
-        report.append("ANALYZER: ").append(running?(paused?"Paused":"Running"):"Stopped").append("\\n");
-        report.append("LAST INPUT: ").append(String.format(java.util.Locale.US,"%.1f dBFS",dbfs)).append("\\n");
-        report.append("DOMINANT FREQUENCY: ").append(String.format(java.util.Locale.US,"%.0f Hz",peakHz)).append("\\n");
-        report.append("DIGITAL CLIP SAMPLES: ").append(clippedSamples).append("\\n");
-        report.append("\\nSERVICE NOTES\\n").append(sessionNotes.getText().toString().trim().isEmpty()?"None recorded":sessionNotes.getText().toString().trim());
+        report.append("\nCHECKLIST: ").append(done).append("/").append(missionChecks.length).append(" completed\n");
+        report.append("ANALYZER: ").append(running?(paused?"Paused":"Running"):"Stopped").append("\n");
+        report.append("LAST INPUT: ").append(String.format(java.util.Locale.US,"%.1f dBFS",dbfs)).append("\n");
+        report.append("DOMINANT FREQUENCY: ").append(String.format(java.util.Locale.US,"%.0f Hz",peakHz)).append("\n");
+        report.append("DIGITAL CLIP SAMPLES: ").append(clippedSamples).append("\n");
+        report.append("\nSERVICE NOTES\n").append(sessionNotes.getText().toString().trim().isEmpty()?"None recorded":sessionNotes.getText().toString().trim());
         Intent send=new Intent(Intent.ACTION_SEND);
         send.setType("text/plain"); send.putExtra(Intent.EXTRA_SUBJECT,"Church AV Service Report");
         send.putExtra(Intent.EXTRA_TEXT,report.toString());
