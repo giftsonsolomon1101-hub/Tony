@@ -3,6 +3,7 @@ package com.voidpirates.starksound;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
+import android.content.Intent;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -14,6 +15,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.EditText;
+import android.widget.CheckBox;
 import java.io.InputStream;
 import android.graphics.Color;
 import android.graphics.Canvas;
@@ -35,6 +37,8 @@ public class MainActivity extends Activity {
     private int spectrogramWriteIndex = 0;
     private MeterView meter;
     private TextView status, peak, level, bands, warning, stats, clipStatus, soundDoctor, eqCoach;
+    private EditText sessionNotes;
+    private CheckBox[] missionChecks;
     private SignalView waveformView;
     private volatile float[] waveformSamples = new float[512];
     private volatile long clippedSamples = 0;
@@ -173,6 +177,43 @@ public class MainActivity extends Activity {
         TextView eqDisclaimer=label("Listening guide only — verify by ear. This app does not control mixer EQ.",10,Color.LTGRAY);
         eqCard.addView(eqDisclaimer);
         cp=new LinearLayout.LayoutParams(-1,-2); cp.setMargins(0,0,0,12); root.addView(eqCard,cp);
+
+        LinearLayout missionCard=new LinearLayout(this); missionCard.setOrientation(1);
+        missionCard.setPadding(12,10,12,12);
+        missionCard.setBackground(panel(0xE8172228,0x665B7880));
+        missionCard.addView(sectionTitle("AV MISSION CONTROL  /  SERVICE READINESS"));
+        TextView missionHint=label("PRE-SERVICE CHECKLIST  •  TICK EACH ITEM AFTER PHYSICAL VERIFICATION",10,Color.LTGRAY);
+        missionHint.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        missionCard.addView(missionHint);
+        String[] checks={
+            "Microphones and batteries checked",
+            "Mixer channels, mute groups and gains checked",
+            "Main speakers and monitor outputs checked",
+            "LED screen / presentation signal checked",
+            "YouTube / streaming audio and video checked"
+        };
+        missionChecks=new CheckBox[checks.length];
+        for(int i=0;i<checks.length;i++){
+            CheckBox item=new CheckBox(this);
+            item.setText(checks[i]); item.setTextColor(Color.WHITE);
+            item.setTextSize(13); item.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(80,220,190)));
+            missionChecks[i]=item; missionCard.addView(item);
+        }
+        TextView notesLabel=sectionTitle("SERVICE NOTES  /  ISSUES TO FOLLOW UP");
+        missionCard.addView(notesLabel);
+        sessionNotes=new EditText(this);
+        sessionNotes.setTextColor(Color.WHITE); sessionNotes.setHintTextColor(Color.LTGRAY);
+        sessionNotes.setHint("Example: pulpit mic intermittent; check cable before next service");
+        sessionNotes.setTextSize(13); sessionNotes.setMinLines(2); sessionNotes.setGravity(Gravity.TOP|Gravity.START);
+        sessionNotes.setPadding(10,8,10,8); sessionNotes.setBackground(panel(0xCC101820,0x665B7880));
+        missionCard.addView(sessionNotes,new LinearLayout.LayoutParams(-1,-2));
+        Button reportButton=new Button(this); reportButton.setText("GENERATE SERVICE REPORT");
+        reportButton.setAllCaps(false); reportButton.setTextColor(Color.WHITE);
+        reportButton.setBackground(panel(0xFF4B347A,0xFFB18BFF));
+        reportButton.setOnClickListener(v -> shareSessionReport());
+        missionCard.addView(reportButton,buttonParams());
+        cp=new LinearLayout.LayoutParams(-1,-2); cp.setMargins(0,0,0,12); root.addView(missionCard,cp);
+
         cp=new LinearLayout.LayoutParams(-1,-2); cp.setMargins(0,0,0,12); root.addView(dataCard,cp);
 
         Button start=new Button(this); start.setText("START ANALYSIS");
@@ -197,6 +238,29 @@ public class MainActivity extends Activity {
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
         scroll.setFillViewport(true); scroll.setClipToPadding(false);
         scroll.addView(root); setContentView(scroll);
+    }
+
+    private void shareSessionReport() {
+        StringBuilder report=new StringBuilder();
+        String time=new java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a",java.util.Locale.getDefault()).format(new java.util.Date());
+        report.append("STARK SOUND ANALYZER — CHURCH AV SERVICE REPORT\\n");
+        report.append(time).append("\\n\\nPRE-SERVICE CHECKLIST\\n");
+        int done=0;
+        for(int i=0;i<missionChecks.length;i++){
+            boolean checked=missionChecks[i].isChecked();
+            if(checked)done++;
+            report.append(checked?"[x] ":"[ ] ").append(missionChecks[i].getText()).append("\\n");
+        }
+        report.append("\\nCHECKLIST: ").append(done).append("/").append(missionChecks.length).append(" completed\\n");
+        report.append("ANALYZER: ").append(running?(paused?"Paused":"Running"):"Stopped").append("\\n");
+        report.append("LAST INPUT: ").append(String.format(java.util.Locale.US,"%.1f dBFS",dbfs)).append("\\n");
+        report.append("DOMINANT FREQUENCY: ").append(String.format(java.util.Locale.US,"%.0f Hz",peakHz)).append("\\n");
+        report.append("DIGITAL CLIP SAMPLES: ").append(clippedSamples).append("\\n");
+        report.append("\\nSERVICE NOTES\\n").append(sessionNotes.getText().toString().trim().isEmpty()?"None recorded":sessionNotes.getText().toString().trim());
+        Intent send=new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain"); send.putExtra(Intent.EXTRA_SUBJECT,"Church AV Service Report");
+        send.putExtra(Intent.EXTRA_TEXT,report.toString());
+        startActivity(Intent.createChooser(send,"Share service report"));
     }
 
     private LinearLayout.LayoutParams buttonParams() {
